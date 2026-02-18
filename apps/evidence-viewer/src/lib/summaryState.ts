@@ -176,7 +176,7 @@ export function getIntegrityBadge(state: SummaryState): BadgeInfo {
  */
 export function getOutcomeBadge(
   state: SummaryState,
-  classifiedOutcome: ClassifiedOutcome
+  _classifiedOutcome: ClassifiedOutcome
 ): BadgeInfo {
   switch (state) {
     case SummaryState.TRUSTED_COMPLETED:
@@ -216,7 +216,6 @@ export interface FieldDisplayResult {
 const NOT_RECORDED = 'Not recorded';
 const NOT_APPLICABLE = 'Not applicable';
 const UNTRUSTED = 'Untrusted';
-const UNKNOWN_LEGACY = 'Unknown (legacy pack)';
 
 /**
  * Resolve how to display a field given state and presence of value.

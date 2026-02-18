@@ -342,7 +342,7 @@ export interface PartyViewModel {
 /** Create a minimal PartyEntry for a pubkey not in index (e.g. buyer/provider from gc_view only). */
 function getOrCreateEntry(
   index: PartyIndex,
-  pack: AuditorPackData,
+  _pack: AuditorPackData,
   pubkey: string,
   role: PartyRole,
   boxerSnapshot?: PassportSnapshotView | null

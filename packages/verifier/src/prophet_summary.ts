@@ -103,7 +103,7 @@ export function buildProphetBlockForInsurerSummary(
 
   for (const ctx of contexts) {
     const w = getValueWeight(parseValueTierFromContextKey(ctx.context_key_used ?? ""));
-    const successRate = Number((ctx.probability_vector as Record<string, number>)?.SUCCESS ?? 0) || 0;
+    const successRate = Number((ctx.probability_vector as unknown as Record<string, number>)?.SUCCESS ?? 0) || 0;
     const confidence = Number(ctx.confidence ?? 0) || 0;
     weightedSuccessSum += w * successRate;
     weightedConfidenceSum += w * confidence;

@@ -1,5 +1,5 @@
 import type { GCView } from '../types';
-import { badgeToneToCssClass, getOutcomeBadgeStyle } from '../lib/badgeSemantics';
+import { badgeToneToCssClass } from '../lib/badgeSemantics';
 import { getMoneyMovedDisplay, MONEY_MOVED_UNTRUSTED_NOTE } from '../lib/moneyMovedDisplay';
 import type { IntegrityVerdictKind } from '../lib/integrityVerdict';
 

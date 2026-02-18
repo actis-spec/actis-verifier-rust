@@ -6,6 +6,7 @@
 import type {
   BackoffLevel,
   ContextBucket,
+  DataSufficiencyFlag,
   OutcomeCounts,
   ProphetContextResult,
   WilsonInterval,

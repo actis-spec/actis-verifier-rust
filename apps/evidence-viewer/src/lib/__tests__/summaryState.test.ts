@@ -398,7 +398,7 @@ describe('Golden: state and badges from canonical packs', () => {
     }
   });
 
-  it('tamper pack => UNTRUSTED_TAMPERED, TAMPERED + CLAIMED (muted)', { timeout: 15000 }, async () => {
+  it('tamper pack (semantic/claim mismatch) => INDETERMINATE, INDETERMINATE + UNAVAILABLE (muted)', { timeout: 15000 }, async () => {
     if (!packExists('tamper')) return;
     const path = getPackPath('tamper');
     const pack = await loadPackFromFile(fileFromPath(path, 'auditor_pack_semantic_tampered.zip'));
@@ -406,9 +406,10 @@ describe('Golden: state and badges from canonical packs', () => {
     const outcomeInput = getOutcomeInputFromPack(pack);
     const classifiedOutcome = classifyOutcome(outcomeInput);
     const state = deriveSummaryState({ integrityVerdict: verdict, ...outcomeInput });
-    expect(state).toBe(SummaryState.UNTRUSTED_TAMPERED);
-    expect(getIntegrityBadge(state).label).toBe('TAMPERED');
-    expect(getOutcomeBadge(state, classifiedOutcome)).toEqual({ label: 'CLAIMED', tone: 'muted' });
+    // Semantic tamper (derived output altered) is INDETERMINATE, not TAMPERED (reserved for cryptographic tamper).
+    expect(state).toBe(SummaryState.INDETERMINATE);
+    expect(getIntegrityBadge(state).label).toBe('INDETERMINATE');
+    expect(getOutcomeBadge(state, classifiedOutcome)).toEqual({ label: 'UNAVAILABLE', tone: 'muted' });
   });
 
   it('invalid (mocked) => UNTRUSTED_INVALID, INVALID + CLAIMED (muted)', () => {

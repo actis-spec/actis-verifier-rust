@@ -22,7 +22,6 @@ import PartyModal from './components/PartyModal';
 import { loadPackFromFile, PackLoadError } from './lib/loadPack';
 import { loadPassportSnapshotFromFile, PassportSnapshotLoadError } from './lib/loadPassportSnapshot';
 import { getIntegrityVerdict } from './lib/integrityVerdict';
-import { getJudgment } from './lib/summaryExtract';
 import type { AuditorPackData, PackVerifyResultView, ReplayVerifyResultView } from './types';
 import type { PassportSnapshotView } from './types';
 import './App.css';
@@ -53,7 +52,7 @@ function arrayBufferToBase64(buffer: ArrayBuffer): string {
   let binary = '';
   const chunk = 8192;
   for (let i = 0; i < bytes.length; i += chunk) {
-    binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+    binary += String.fromCharCode.apply(null, Array.from(bytes.subarray(i, i + chunk)));
   }
   return btoa(binary);
 }
@@ -277,7 +276,9 @@ function App() {
   );
 
   // Restore last-loaded pack from sessionStorage (for quick compare after refresh). Use stored name so real upload is not masked as "last-pack.zip".
+  // In dev mode, skip restoration so the opening window is always the home (Upload/Demos).
   useEffect(() => {
+    if (import.meta.env.DEV) return;
     const stored = sessionStorage.getItem(LAST_PACK_KEY);
     if (!stored) return;
     (async () => {

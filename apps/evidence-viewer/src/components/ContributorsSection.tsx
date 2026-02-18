@@ -22,6 +22,12 @@ function partyBadgesWithTitles(
 ): Array<{ label: string; title?: string }> {
   const out: Array<{ label: string; title?: string }> = [];
   const seen = new Set<string>();
+  const anchorsAsView: import('../lib/partyIndex').AnchorView[] = anchors.map((a) => ({
+    type: a.type ?? 'anchor',
+    verification_method: a.verification_method,
+    issuer: a.issuer,
+    revoked: a.revoked,
+  }));
   for (const a of anchors) {
     const label = getAnchorBadgeLabel(a.type, a.verification_method);
     if (label && !seen.has(label)) {
@@ -35,7 +41,7 @@ function partyBadgesWithTitles(
       out.push({ label, title });
     }
   }
-  if (hasRevokedAnchor(anchors)) {
+  if (hasRevokedAnchor(anchorsAsView)) {
     out.push({ label: 'REVOKED', title: 'Identity verification revoked after issuance' });
   }
   return out;

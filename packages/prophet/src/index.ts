@@ -13,6 +13,7 @@ export type {
   ContextBucket,
   ContextKey,
   CounterpartyClass,
+  DataSufficiencyFlag,
   DimensionKey,
   FaultAttribution,
   NormalizedOutcomeRecord,

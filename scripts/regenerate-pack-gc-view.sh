@@ -9,6 +9,11 @@
 #   ./scripts/regenerate-pack-gc-view.sh design_partner_bundle/packs/auditor_pack_101.zip design_partner_bundle/packs/auditor_pack_420.zip
 #
 # Requires: unzip, zip, node, and pact-verifier (run pnpm verifier:build first).
+#
+# Note: Packs that include Prophet (derived/prophet_snapshot_v1.json) also contain
+# derived/prophet_readme.txt. To refresh Prophet artifacts or the readme, rebuild
+# the pack with: pact-verifier auditor-pack --transcript <path> --out <zip> --include-prophet
+# (e.g. design_partner_bundle/demo/h5-golden/success/run.sh).
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"

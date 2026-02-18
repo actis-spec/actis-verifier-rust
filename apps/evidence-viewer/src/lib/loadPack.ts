@@ -255,8 +255,19 @@ export async function loadPackFromBytes(
 
   const int = gcView.integrity;
   const recomputeOk = packVerifyResult.recompute_ok;
+  const checksumsOk = packVerifyResult.checksums_ok;
+  const hashChainValid = int?.hash_chain === "VALID";
+  const sigsVerified =
+    int?.signatures_verified?.total != null &&
+    int?.signatures_verified?.verified === int?.signatures_verified?.total;
+  const cryptographicTamper =
+    checksumsOk === false || !hashChainValid || (int?.signatures_verified?.total != null && !sigsVerified);
   const status: IntegrityResult["status"] =
-    recomputeOk === true ? "VALID" : recomputeOk === false ? "TAMPERED" : "INDETERMINATE";
+    recomputeOk === true
+      ? "VALID"
+      : recomputeOk === false && cryptographicTamper
+      ? "TAMPERED"
+      : "INDETERMINATE";
 
   const checksumFailures = (packVerifyResult.mismatches ?? []).filter(
     (m) => /checksum|file in checksums not found/i.test(m)

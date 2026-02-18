@@ -283,12 +283,12 @@ export async function buildClaimsIntakePackage(input: BuildClaimsPackageInput): 
   // —— Compute checksums.sha256 (every file except checksums.sha256) ——
   const checksumLines: string[] = [];
   for (const { path, content } of entries) {
-    const buf =
+    const buf: ArrayBuffer | string =
       typeof content === 'string'
-        ? new TextEncoder().encode(content)
+        ? content
         : content instanceof Uint8Array
-          ? content.buffer
-          : content;
+          ? (content.buffer.slice(content.byteOffset, content.byteOffset + content.byteLength) as ArrayBuffer)
+          : (content as ArrayBuffer);
     const hash = await sha256Hex(buf);
     checksumLines.push(`${hash}  ${path}`);
   }

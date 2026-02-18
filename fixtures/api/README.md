@@ -8,15 +8,12 @@ Regenerate:
 node scripts/generate-api-fixture.mjs
 ```
 
-Then build auditor pack:
+Then build auditor pack (canonical demo location or a path of your choice):
 
 ```bash
 pnpm -C packages/verifier build
-node bin/pact-verifier.mjs auditor-pack --transcript fixtures/api/API-001-autonomous-procurement-success.json --out design_partner_bundle/packs/auditor_pack_api_success.zip
+mkdir -p design_partner_bundle/demo/h5-golden/api-pilot
+node bin/pact-verifier.mjs auditor-pack --transcript fixtures/api/API-001-autonomous-procurement-success.json --out design_partner_bundle/demo/h5-golden/api-pilot/auditor_pack_api_success.zip
 ```
 
-Copy to viewer:
-
-```bash
-cp design_partner_bundle/packs/auditor_pack_api_success.zip apps/evidence-viewer/public/packs/
-```
+Open the pack from the Evidence Viewer Demos tab (Copy path → open or drag-drop from that folder). Do not copy packs into `apps/evidence-viewer/public/packs`.

@@ -111,7 +111,6 @@ export default function SummaryPanel({ packData, boxerSnapshot, onOpenParty }: S
   const txHash = getTransactionHash(packData);
   const attempts = getAttempts(packData);
 
-  const showConfidence = !blocked;
   const confidence = rawConfidence;
 
   const handleSeeTechnicalVerification = () => {

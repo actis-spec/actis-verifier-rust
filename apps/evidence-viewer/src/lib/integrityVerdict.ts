@@ -113,9 +113,9 @@ export function getIntegrityVerdict(pack: AuditorPackData): IntegrityVerdict {
     return { verdict: 'TAMPERED', color: 'red', details };
   }
 
-  // 2) INVALID: recompute failed for other reasons (e.g. transcript_hash claim mismatch); not "Regenerate required"
-  // Check before ir?.status so we don't treat pack-loaded status (from recompute_ok) as TAMPERED
+  // 2) When recompute failed: respect pack-loaded status. Semantic/claim mismatch is INDETERMINATE (not INVALID).
   if (recomputeOk === false) {
+    if (ir?.status === 'INDETERMINATE') return { verdict: 'INDETERMINATE', color: 'amber', details };
     return { verdict: 'INVALID', color: 'red', details };
   }
 

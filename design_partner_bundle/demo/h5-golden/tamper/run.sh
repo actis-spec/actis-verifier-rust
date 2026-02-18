@@ -96,25 +96,8 @@ console.error('  Tampered status: TAMPERED_STATUS');
 
 echo "" >&2
 
-# -----------------------------------------------------------------------------
-# Step 2b: Tamper manifest prophet_snapshot_hash if present (Prophet hash mismatch)
-# -----------------------------------------------------------------------------
-MANIFEST_FILE="$WORK_DIR/manifest.json"
-if [ -f "$MANIFEST_FILE" ]; then
-  export MANIFEST_FILE
-  node -e "
-const fs = require('fs');
-const path = process.env.MANIFEST_FILE;
-const data = JSON.parse(fs.readFileSync(path, 'utf8'));
-if (data.prophet_snapshot_hash) {
-  const orig = data.prophet_snapshot_hash;
-  data.prophet_snapshot_hash = orig.slice(0, -1) + (orig.slice(-1) === 'a' ? 'b' : 'a');
-  fs.writeFileSync(path, JSON.stringify(data, null, 2));
-  console.error('  Tampered manifest.prophet_snapshot_hash (Prophet hash mismatch)');
-}
-" 2>/dev/null || true
-fi
-echo "" >&2
+# NOTE: We do NOT tamper manifest.prophet_snapshot_hash. Semantic tamper = gc_view only.
+# Prophet snapshot and its hash stay correct; prophet_hash_ok must remain true on verify.
 
 # -----------------------------------------------------------------------------
 # Step 3: Recompute checksums (simulate sophisticated attacker)

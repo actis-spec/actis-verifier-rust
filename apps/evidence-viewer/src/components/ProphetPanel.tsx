@@ -40,7 +40,7 @@ function formatPct(n: number): string {
   return `${(n * 100).toFixed(1)}%`;
 }
 
-export default function ProphetPanel({ prophetSnapshot, prophetArtifact }: ProphetPanelProps) {
+export default function ProphetPanel({ prophetSnapshot, prophetArtifact: _prophetArtifact }: ProphetPanelProps) {
   const l4Options = useMemo(() => {
     if (!prophetSnapshot?.contexts?.length) return [];
     const keys = new Set<string>();

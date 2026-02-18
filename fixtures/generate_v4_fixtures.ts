@@ -128,7 +128,7 @@ function createPACT101() {
   
   const transcriptUpToFailure = { ...transcript, failure_event: undefined };
   failureEvent.transcript_hash = sha256(stableCanonicalize(transcriptUpToFailure));
-  transcript.final_hash = computeTranscriptHash(transcript);
+  transcript.final_hash = sha256(getTranscriptHashCanonicalForFixture(transcript));
   
   return transcript;
 }
@@ -174,7 +174,7 @@ function createPACT202() {
   
   const transcriptUpToFailure = { ...transcript, failure_event: undefined };
   failureEvent.transcript_hash = sha256(stableCanonicalize(transcriptUpToFailure));
-  transcript.final_hash = computeTranscriptHash(transcript);
+  transcript.final_hash = sha256(getTranscriptHashCanonicalForFixture(transcript));
   
   return transcript;
 }
@@ -224,7 +224,7 @@ function createPACT303() {
   
   const transcriptUpToFailure = { ...transcript, failure_event: undefined };
   failureEvent.transcript_hash = sha256(stableCanonicalize(transcriptUpToFailure));
-  transcript.final_hash = computeTranscriptHash(transcript);
+  transcript.final_hash = sha256(getTranscriptHashCanonicalForFixture(transcript));
   
   return transcript;
 }
@@ -270,7 +270,7 @@ function createPACT404() {
   
   const transcriptUpToFailure = { ...transcript, failure_event: undefined };
   failureEvent.transcript_hash = sha256(stableCanonicalize(transcriptUpToFailure));
-  transcript.final_hash = computeTranscriptHash(transcript);
+  transcript.final_hash = sha256(getTranscriptHashCanonicalForFixture(transcript));
   
   return transcript;
 }
@@ -316,7 +316,7 @@ function createPACT420() {
   
   const transcriptUpToFailure = { ...transcript, failure_event: undefined };
   failureEvent.transcript_hash = sha256(stableCanonicalize(transcriptUpToFailure));
-  transcript.final_hash = computeTranscriptHash(transcript);
+  transcript.final_hash = sha256(getTranscriptHashCanonicalForFixture(transcript));
   
   return transcript;
 }
@@ -363,7 +363,7 @@ function createPACT505() {
   
   const transcriptUpToFailure = { ...transcript, failure_event: undefined };
   failureEvent.transcript_hash = sha256(stableCanonicalize(transcriptUpToFailure));
-  transcript.final_hash = computeTranscriptHash(transcript);
+  transcript.final_hash = sha256(getTranscriptHashCanonicalForFixture(transcript));
   
   return transcript;
 }

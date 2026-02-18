@@ -56,7 +56,8 @@ export default function IntegrityPanel({ gcView, packFileName: _packFileName, me
   const checksumsStatus = checksumsOk ? 'VALID' : packVerify?.checksums_ok === false ? 'INVALID' : 'UNAVAILABLE';
   const checksumFailures = ir?.checksums?.failures ?? [];
 
-  const hashChainStatus = int?.hash_chain ?? '—';
+  const hashChainStatusRaw = int?.hash_chain ?? '—';
+  const hashChainStatus: string = typeof hashChainStatusRaw === 'string' ? hashChainStatusRaw : '—';
   const hashChainDetails = ir?.hashChain?.details ?? int?.notes?.find((n) => /hash|chain/i.test(n));
   const roundCount = roundCountFromTranscript(packData.transcript);
 
@@ -68,7 +69,7 @@ export default function IntegrityPanel({ gcView, packFileName: _packFileName, me
   const buyerPk = getBuyerPubkey(packData);
   const providerPk = getProviderOfRecordPubkey(packData);
 
-  const hashChainClass = badgeToneToCssClass(getSubcheckStyle(hashChainStatus === '—' ? '' : hashChainStatus));
+  const hashChainClass = badgeToneToCssClass(getSubcheckStyle(hashChainStatus === '—' || hashChainStatus === '' ? '' : hashChainStatus));
   const sigClass = badgeToneToCssClass(getSignatureBadgeStyle(sigVerified, sigTotal));
   const checksumsClass = badgeToneToCssClass(getSubcheckStyle(checksumsStatus));
 

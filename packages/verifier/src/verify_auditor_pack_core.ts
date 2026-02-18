@@ -11,7 +11,7 @@ import { renderGCView } from "./gc_view/renderer.js";
 import { resolveBlameV1 } from "./dbl/blame_resolver_v1.js";
 import { stripNondeterministic, generateInsurerSummary } from "./auditor_pack_verify_shared.js";
 import { isAcceptedConstitutionHash, getAcceptedConstitutionHashes } from "./util/constitution_hashes.js";
-import type { ProphetSnapshotV1 } from "@pact/prophet";
+import type { ProphetContextResult, ProphetSnapshotV1 } from "@pact/prophet";
 import {
   buildProphetSnapshotV1,
   canonicalSnapshotString,
@@ -275,7 +275,7 @@ export async function verifyAuditorPackFromBytes(
         parsed?.schema_version === "prophet_snapshot_v1" &&
         Array.isArray(parsed?.contexts)
       ) {
-        packedProphetSnapshot = parsed as ProphetSnapshotV1;
+        packedProphetSnapshot = parsed as unknown as ProphetSnapshotV1;
       }
     }
 
@@ -475,12 +475,14 @@ export async function verifyAuditorPackFromBytes(
           constitution_version: manifest.constitution_version,
         });
         const recomputedSnapshotHash = await sha256Async(canonicalSnapshotString(recomputedSnapshot));
-        const storedHash = manifest.prophet_snapshot_hash;
-        if (storedHash != null && typeof storedHash === "string") {
-          report.prophet_hash_ok = recomputedSnapshotHash === storedHash;
-          if (!report.prophet_hash_ok) {
+        const storedHashRaw = manifest.prophet_snapshot_hash;
+        if (storedHashRaw != null && typeof storedHashRaw === "string") {
+          const storedHash = String(storedHashRaw).trim();
+          const hashesMatch = storedHash === recomputedSnapshotHash;
+          report.prophet_hash_ok = hashesMatch;
+          if (!hashesMatch) {
             recomputeMismatches.push(
-              `Prophet snapshot hash mismatch: stored ${(storedHash as string).substring(0, 16)}..., recomputed ${recomputedSnapshotHash.substring(0, 16)}...`
+              `Prophet snapshot hash mismatch: stored ${storedHash.substring(0, 16)}..., recomputed ${recomputedSnapshotHash.substring(0, 16)}...`
             );
           }
 
@@ -495,7 +497,7 @@ export async function verifyAuditorPackFromBytes(
           for (const idx of spotCheckIndices) {
             const key = keysSorted[idx]!;
             const packedCtx = contexts.find((c) => (c.context_key_used as string) === key);
-            const recomputedCtx = recomputedSnapshot.contexts.find((c) => c.context_key_used === key);
+            const recomputedCtx = recomputedSnapshot.contexts.find((c: ProphetContextResult) => c.context_key_used === key);
             if (!packedCtx || !recomputedCtx) {
               spotCheckOk = false;
               break;

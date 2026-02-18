@@ -13,7 +13,7 @@ interface DemoPackLoaderProps {
  * Demos tab: no embedded packs. Shows how to generate demos and the single source of truth path.
  * Users open or drag-drop packs from design_partner_bundle/demo/h5-golden/ (e.g. success/, policy_abort/).
  */
-export default function DemoPackLoader({ onLoadPack, isLoading, onError }: DemoPackLoaderProps) {
+export default function DemoPackLoader({ onLoadPack: _onLoadPack, isLoading: _isLoading, onError }: DemoPackLoaderProps) {
   const [copied, setCopied] = useState(false);
 
   const copyPath = useCallback(() => {

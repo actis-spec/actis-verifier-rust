@@ -85,7 +85,7 @@ export default function PartyModal({
   loadedPack,
   boxerSnapshot,
   integrityVerdict,
-  onOpenTranscript,
+  onOpenTranscript: _onOpenTranscript,
 }: PartyModalProps) {
   const modalRef = useRef<HTMLDivElement>(null);
   const isUntrusted = integrityVerdict.verdict === 'TAMPERED' || integrityVerdict.verdict === 'INVALID';
@@ -109,7 +109,6 @@ export default function PartyModal({
     [loadedPack, pubkey]
   );
 
-  const hasSnapshotAndEntity = Boolean(boxerSnapshot && entity);
   const snapshotVersion =
     boxerSnapshot &&
     [boxerSnapshot.version, boxerSnapshot.scoring_version].filter(Boolean).length > 0
@@ -565,7 +564,7 @@ export default function PartyModal({
                         <span className="party-modal-meta-label">Cloud</span>
                         <span className="party-modal-meta-value">{String(cloud ?? '—')}</span>
                       </div>
-                      {serviceAccount && (
+                      {serviceAccount != null && String(serviceAccount) !== '' && (
                         <div className="party-modal-meta-row">
                           <span className="party-modal-meta-label">Service account</span>
                           <span className="party-modal-meta-value party-modal-payload-readonly">
@@ -573,7 +572,7 @@ export default function PartyModal({
                           </span>
                         </div>
                       )}
-                      {attestationType && (
+                      {attestationType != null && String(attestationType) !== '' && (
                         <div className="party-modal-meta-row">
                           <span className="party-modal-meta-label">Attestation type</span>
                           <span className="party-modal-meta-value">{String(attestationType)}</span>
@@ -648,7 +647,7 @@ export default function PartyModal({
                           </span>
                         </div>
                       )}
-                      {issuer && (
+                      {issuer != null && String(issuer) !== '' && (
                         <div className="party-modal-meta-row">
                           <span className="party-modal-meta-label">Issuer</span>
                           <span className="party-modal-meta-value party-modal-payload-readonly">
@@ -656,7 +655,7 @@ export default function PartyModal({
                           </span>
                         </div>
                       )}
-                      {subject && (
+                      {subject != null && String(subject) !== '' && (
                         <div className="party-modal-meta-row">
                           <span className="party-modal-meta-label">Subject</span>
                           <span className="party-modal-meta-value">{String(subject)}</span>

@@ -131,7 +131,8 @@ export default function ExecutionSummaryPanel({
     return 'SUCCESS';
   }
 
-  const stepsWithResult = steps.map((s) => ({
+  type StepRow = { step: string; event: string; round?: number; result: 'FAILED' | 'SUCCESS' | 'SKIPPED' | string; reason?: string; resultTone?: 'good' | 'warn' | 'bad' | 'muted' };
+  const stepsWithResult: StepRow[] = steps.map((s) => ({
     ...s,
     result: stepResult(s.round),
     reason: s.round != null ? roundErrors.get(s.round) : undefined,

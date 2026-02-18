@@ -11,7 +11,6 @@ import type { Sha256Async } from "../util/replay.js";
 import { replayTranscriptV4 } from "../util/replay.js";
 import { resolveBlameV1 } from "../dbl/blame_resolver_v1.js";
 import { stableCanonicalize } from "../util/canonical_pure.js";
-import { getTranscriptHashCanonical } from "../util/transcript_hash.js";
 import { isAcceptedConstitutionHash } from "../util/constitution_hashes.js";
 import { buildProphetBlockForGcView } from "../prophet_summary.js";
 import type { ProphetSnapshotV1 } from "@pact/prophet";
