@@ -33,6 +33,29 @@ const ABORT_CODES = new Set(['PACT-101', 'PACT-202', 'PACT-303']);
 const TIMEOUT_CODES = new Set(['PACT-404', 'PACT-420']);
 const PACT_PREFIX = 'PACT-';
 
+/** Short reason line for the evidence header (e.g. "PACT-101 policy violation"). Non-technical readers. */
+export function getSummaryReasonLine(
+  input: ClassifyOutcomeInput,
+  classifiedOutcome: ClassifiedOutcome
+): string {
+  const fc = (input.failureCode ?? '').trim().toUpperCase();
+  if (fc && ABORT_CODES.has(fc)) return `${input.failureCode} policy violation`;
+  if (fc && TIMEOUT_CODES.has(fc)) return `${input.failureCode} settlement timeout`;
+  if (fc && fc.startsWith(PACT_PREFIX)) return `${input.failureCode}`;
+  switch (classifiedOutcome) {
+    case 'COMPLETED':
+      return 'Completed successfully';
+    case 'ABORTED':
+      return 'Policy violation';
+    case 'TIMEOUT':
+      return 'Provider unreachable';
+    case 'FAILED':
+      return 'Transaction failed';
+    default:
+      return '—';
+  }
+}
+
 function norm(s: string | undefined | null): string {
   if (s == null || typeof s !== 'string') return '';
   return s.trim().toUpperCase();
@@ -287,32 +310,33 @@ export function getCanonicalExplanation(
       paragraph2: 'Pact may be unable to conclude a definitive outcome or responsibility; review with caution.',
     };
   }
+  const trustedParagraph2 = 'Integrity verified. Outcome and responsibility attribution are trusted.';
   if (state === SummaryState.TRUSTED_COMPLETED && classifiedOutcome === 'COMPLETED') {
     return {
       paragraph1: 'This transaction completed successfully and all cryptographic integrity checks passed.',
-      paragraph2: 'Pact can trust the outcome, responsibility attribution, and supporting evidence.',
+      paragraph2: trustedParagraph2,
     };
   }
   if (state === SummaryState.TRUSTED_ABORTED && classifiedOutcome === 'ABORTED') {
     return {
       paragraph1: 'This transaction was aborted due to a policy violation before settlement.',
-      paragraph2: 'Pact can trust the evidence and responsibility attribution, but no funds were transferred.',
+      paragraph2: trustedParagraph2,
     };
   }
   if (state === SummaryState.TRUSTED_TIMEOUT && classifiedOutcome === 'TIMEOUT') {
     return {
       paragraph1: 'The transaction could not complete because the provider was unreachable.',
-      paragraph2: 'Pact can verify signed intent and attempts, but no settlement occurred.',
+      paragraph2: trustedParagraph2,
     };
   }
   if (state === SummaryState.TRUSTED_FAILED && classifiedOutcome === 'FAILED') {
     return {
       paragraph1: 'The transaction failed before settlement.',
-      paragraph2: 'Pact can trust the evidence and responsibility attribution; no funds were transferred.',
+      paragraph2: trustedParagraph2,
     };
   }
   return {
     paragraph1: 'Evidence integrity checks passed; outcome is as reported.',
-    paragraph2: 'Pact can trust the evidence and responsibility attribution for this transaction.',
+    paragraph2: trustedParagraph2,
   };
 }

@@ -13,8 +13,8 @@
  * Only hashes in this list are considered standard and safe for production use.
  */
 export const ACCEPTED_CONSTITUTION_HASHES: readonly string[] = [
-  // Constitution v1.0 (standard)
-  "a0ea6fe329251b8c92112fd7518976a031eb8db76433e8c99c77060fc76d7d9d",
+  // Constitution v1.0 (standard) — must match hash of canonicalized packages/verifier/resources/CONSTITUTION_v1.md
+  "fadafe491aabc1dc0cc09164a2757cd812195c4f917b96521eb0ca1b089d52a4",
 ] as const;
 
 /**

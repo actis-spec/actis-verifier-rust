@@ -17,6 +17,7 @@ function buildVerifyCommand(packData: AuditorPackData | null): string {
 export default function VerifyBlock({ packData }: VerifyBlockProps) {
   const cmd = buildVerifyCommand(packData);
   const isDragDrop = packData != null && packData.source === 'drag_drop';
+  const isDemo = packData != null && packData.source === 'demo_public';
 
   return (
     <div className="verify-block panel">
@@ -25,6 +26,9 @@ export default function VerifyBlock({ packData }: VerifyBlockProps) {
       <pre className="verify-command">
         <code>{cmd}</code>
       </pre>
+      {isDemo && (
+        <p className="verify-note">Path is relative to repo root. Run from the repository root.</p>
+      )}
       {isDragDrop && (
         <p className="verify-note">Run from directory containing the zip or replace with full path.</p>
       )}

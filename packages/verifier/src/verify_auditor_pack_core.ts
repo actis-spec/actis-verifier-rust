@@ -11,6 +11,14 @@ import { renderGCView } from "./gc_view/renderer.js";
 import { resolveBlameV1 } from "./dbl/blame_resolver_v1.js";
 import { stripNondeterministic, generateInsurerSummary } from "./auditor_pack_verify_shared.js";
 import { isAcceptedConstitutionHash, getAcceptedConstitutionHashes } from "./util/constitution_hashes.js";
+import type { ProphetSnapshotV1 } from "@pact/prophet";
+import {
+  buildProphetSnapshotV1,
+  canonicalSnapshotString,
+  extractNormalizedOutcomesFromTranscriptBundle,
+  NUMERIC_TOLERANCE,
+} from "@pact/prophet";
+import { getTranscriptSigners } from "./util/passport_v1_signers.js";
 
 const PACKAGE_VERSION = "auditor_pack_verify/1.0";
 const VERIFIER_VERSION = "0.2.1";
@@ -62,6 +70,46 @@ function getFileByNormalizedName(
   return map.get(normalizeZipEntryName(path));
 }
 
+/**
+ * Validate derived/outcome_events.json when schema_version is pact_outcome_events_pack/1.0.
+ * Legacy (e.g. outcome_events/1.0) is not validated. Returns null if valid or skipped, or an error message if invalid.
+ */
+export function validateOutcomeEventsPack(content: string): string | null {
+  let data: unknown;
+  try {
+    data = JSON.parse(content);
+  } catch {
+    return "derived/outcome_events.json: invalid JSON";
+  }
+  if (data == null || typeof data !== "object" || Array.isArray(data)) {
+    return "derived/outcome_events.json: root must be an object";
+  }
+  const obj = data as Record<string, unknown>;
+  if (obj.schema_version !== "pact_outcome_events_pack/1.0") {
+    return null;
+  }
+  if (!Array.isArray(obj.events)) {
+    return "derived/outcome_events.json: events must be an array";
+  }
+  for (let i = 0; i < obj.events.length; i++) {
+    const e = obj.events[i];
+    if (e == null || typeof e !== "object" || Array.isArray(e)) {
+      return `derived/outcome_events.json: events[${i}] must be an object`;
+    }
+    const ev = e as Record<string, unknown>;
+    if (typeof ev.event_type !== "string" || ev.event_type.length === 0) {
+      return `derived/outcome_events.json: events[${i}].event_type required (non-empty string)`;
+    }
+    if (typeof ev.timestamp_ms !== "number") {
+      return `derived/outcome_events.json: events[${i}].timestamp_ms required (number)`;
+    }
+    if (typeof ev.ref !== "string") {
+      return `derived/outcome_events.json: events[${i}].ref required (string)`;
+    }
+  }
+  return null;
+}
+
 function getConstitutionFile(
   map: Map<string, JSZip.JSZipObject>
 ): JSZip.JSZipObject | undefined {
@@ -85,6 +133,15 @@ export interface VerifyReport {
   recompute_ok: boolean;
   mismatches: string[];
   tool_version: string;
+  /** Prophet snapshot (when derived/prophet_snapshot_v1.json present). Always set. */
+  prophet_present: boolean;
+  prophet_schema_ok?: boolean;
+  prophet_hash_ok?: boolean;
+  prophet_spotcheck_ok?: boolean;
+  /** One-line summary from snapshot (contexts, max_level, drift_warnings). */
+  prophet_ok_summary?: string;
+  /** Human-readable Prophet verification lines for display. Always set. */
+  prophet_lines: string[];
 }
 
 export interface VerifyAuditorPackOptions {
@@ -119,6 +176,8 @@ export async function verifyAuditorPackFromBytes(
     recompute_ok: false,
     mismatches: [],
     tool_version: `@pact/verifier ${VERIFIER_VERSION}`,
+    prophet_present: false,
+    prophet_lines: ["Prophet: absent"],
   };
 
   const { sha256Async, standardConstitutionContent, allowNonstandard = false } = options;
@@ -206,10 +265,25 @@ export async function verifyAuditorPackFromBytes(
     const transcriptContent = await transcriptFile.async("string");
     const transcript: TranscriptV4 = JSON.parse(transcriptContent);
 
+    // When pack contains Prophet snapshot, parse it once so recomputed gc_view and insurer_summary include prophet block (deterministic match).
+    const prophetFileForRecompute = getFileByNormalizedName(fileMap, "derived/prophet_snapshot_v1.json");
+    let packedProphetSnapshot: ProphetSnapshotV1 | null = null;
+    if (prophetFileForRecompute) {
+      const prophetContentForRecompute = await prophetFileForRecompute.async("string");
+      const parsed = JSON.parse(prophetContentForRecompute) as Record<string, unknown>;
+      if (
+        parsed?.schema_version === "prophet_snapshot_v1" &&
+        Array.isArray(parsed?.contexts)
+      ) {
+        packedProphetSnapshot = parsed as ProphetSnapshotV1;
+      }
+    }
+
     const sha256AsyncStr: (s: string) => Promise<string> = (s) => sha256Async(s);
     const recomputedGcView = await renderGCView(transcript, {
       constitutionContent: standardConstitutionContent,
       sha256Async: sha256AsyncStr,
+      prophetSnapshot: packedProphetSnapshot ?? undefined,
     });
     const recomputedJudgment = await resolveBlameV1(transcript, { sha256Async: sha256AsyncStr });
 
@@ -286,7 +360,12 @@ export async function verifyAuditorPackFromBytes(
       );
     }
 
-    const recomputedInsurerSummary = await generateInsurerSummary(transcript, recomputedGcView, recomputedJudgment);
+    const recomputedInsurerSummary = await generateInsurerSummary(
+      transcript,
+      recomputedGcView,
+      recomputedJudgment,
+      packedProphetSnapshot ?? undefined
+    );
     const originalInsurerSummaryFile = getFileByNormalizedName(fileMap, "derived/insurer_summary.json")!;
     const originalInsurerSummaryContent = await originalInsurerSummaryFile.async("string");
     const strippedRecomputedInsurerSummary = stripNondeterministic(
@@ -303,6 +382,167 @@ export async function verifyAuditorPackFromBytes(
         `derived/insurer_summary.json mismatch after canonicalization (recomputed: ${recomputedInsurerSummaryHash.substring(0, 16)}..., original: ${originalInsurerSummaryHash.substring(0, 16)}...)`
       );
     }
+
+    const outcomeEventsFile = getFileByNormalizedName(fileMap, "derived/outcome_events.json");
+    if (outcomeEventsFile) {
+      const outcomeEventsContent = await outcomeEventsFile.async("string");
+      const outcomeEventsErr = validateOutcomeEventsPack(outcomeEventsContent);
+      if (outcomeEventsErr) {
+        recomputeMismatches.push(outcomeEventsErr);
+      }
+    }
+
+    const prophetFile = getFileByNormalizedName(fileMap, "derived/prophet_snapshot_v1.json");
+    if (prophetFile) {
+      report.prophet_present = true;
+      try {
+        const prophetContent = await prophetFile.async("string");
+        const packedSnapshot = JSON.parse(prophetContent) as Record<string, unknown>;
+
+        const schemaOk =
+          packedSnapshot?.schema_version === "prophet_snapshot_v1" &&
+          typeof packedSnapshot?.prophet_spec_version === "string" &&
+          typeof packedSnapshot?.constitution_version === "string" &&
+          typeof packedSnapshot?.subject_id === "string" &&
+          Array.isArray(packedSnapshot?.generated_from) &&
+          Array.isArray(packedSnapshot?.contexts);
+        const contexts = (packedSnapshot?.contexts ?? []) as Array<Record<string, unknown>>;
+        const contextShapeOk = contexts.every(
+          (c) =>
+            typeof c?.context_key_used === "string" &&
+            typeof c?.sample_size_used === "number" &&
+            typeof c?.probability_vector === "object" &&
+            c?.probability_vector != null
+        );
+        report.prophet_schema_ok = Boolean(schemaOk && contextShapeOk);
+        if (!report.prophet_schema_ok) {
+          recomputeMismatches.push("Prophet snapshot schema invalid (schema_version, required fields, or context shape)");
+        }
+
+        // Summary line from snapshot: always set when Prophet is present and schema parses (even if hash/spot-check skipped).
+        // max_level_available = max dimensional level present in context keys (L0|... through L4|...).
+        // max_level_used = max context_level_used across contexts (level actually used, possibly after backoff).
+        const contextCount = contexts.length;
+        const parseLevelFromKey = (key: string): number => {
+          const m = /^L([0-4])\|/.exec(String(key));
+          return m ? Math.min(4, Math.max(0, parseInt(m[1]!, 10))) : 0;
+        };
+        const maxLevelAvailable =
+          contextCount > 0
+            ? Math.max(0, ...contexts.map((c) => parseLevelFromKey((c as Record<string, unknown>)?.context_key_used as string)))
+            : 0;
+        const maxLevelUsed =
+          contextCount > 0
+            ? Math.max(0, ...contexts.map((c) => Number((c as Record<string, unknown>)?.context_level_used) ?? 0))
+            : 0;
+        const driftWarnings = contexts.filter((c) => (c as Record<string, unknown>)?.drift_flag === true).length;
+        report.prophet_ok_summary = `Prophet ok: contexts=${contextCount}, max_level_available=L${maxLevelAvailable}, max_level_used=L${maxLevelUsed}, drift_warnings=${driftWarnings}`;
+
+        const constitutionVersionOk =
+          packedSnapshot?.constitution_version === manifest.constitution_version;
+        const prophetSpecOk =
+          packedSnapshot?.prophet_spec_version === "prophet_v1";
+        if (!constitutionVersionOk) {
+          recomputeMismatches.push(
+            `Prophet constitution_version mismatch: snapshot has ${packedSnapshot?.constitution_version}, manifest has ${manifest.constitution_version}`
+          );
+        }
+        if (!prophetSpecOk) {
+          recomputeMismatches.push(
+            `Prophet prophet_spec_version not compatible: got ${packedSnapshot?.prophet_spec_version}, expected prophet_v1`
+          );
+        }
+
+        const transcriptHashForProphet = await sha256Async(transcriptContent);
+        let outcomeEventsContent: string | null = null;
+        const outcomeEventsFile = getFileByNormalizedName(fileMap, "derived/outcome_events.json");
+        if (outcomeEventsFile) {
+          outcomeEventsContent = await outcomeEventsFile.async("string");
+        }
+        const bundle = {
+          transcript: JSON.parse(transcriptContent),
+          judgment: recomputedJudgment,
+          outcomeEvents: outcomeEventsContent ?? null,
+          manifest: { constitution_version: manifest.constitution_version },
+        };
+        const records = extractNormalizedOutcomesFromTranscriptBundle(bundle);
+        const signers = getTranscriptSigners(transcript).sort();
+        const subjectId = signers[0] ?? "";
+        const recomputedSnapshot = buildProphetSnapshotV1({
+          subject_id: subjectId,
+          records,
+          generated_from: [transcriptHashForProphet],
+          constitution_version: manifest.constitution_version,
+        });
+        const recomputedSnapshotHash = await sha256Async(canonicalSnapshotString(recomputedSnapshot));
+        const storedHash = manifest.prophet_snapshot_hash;
+        if (storedHash != null && typeof storedHash === "string") {
+          report.prophet_hash_ok = recomputedSnapshotHash === storedHash;
+          if (!report.prophet_hash_ok) {
+            recomputeMismatches.push(
+              `Prophet snapshot hash mismatch: stored ${(storedHash as string).substring(0, 16)}..., recomputed ${recomputedSnapshotHash.substring(0, 16)}...`
+            );
+          }
+
+          const keysSorted = contexts.map((c) => c.context_key_used as string).sort();
+          const spotCheckIndices: number[] = [];
+          if (keysSorted.length >= 3) {
+            spotCheckIndices.push(0, Math.floor(keysSorted.length / 2), keysSorted.length - 1);
+          } else if (keysSorted.length >= 1) {
+            spotCheckIndices.push(0);
+          }
+          let spotCheckOk = true;
+          for (const idx of spotCheckIndices) {
+            const key = keysSorted[idx]!;
+            const packedCtx = contexts.find((c) => (c.context_key_used as string) === key);
+            const recomputedCtx = recomputedSnapshot.contexts.find((c) => c.context_key_used === key);
+            if (!packedCtx || !recomputedCtx) {
+              spotCheckOk = false;
+              break;
+            }
+            const pvP = packedCtx.probability_vector as Record<string, number>;
+            const pvR = recomputedCtx.probability_vector;
+            for (const k of ["SUCCESS", "POLICY_ABORT", "TIMEOUT", "DISPUTE", "COUNTERPARTY_FAULT"]) {
+              const a = Number(pvP[k]) || 0;
+              const b = Number(pvR[k as keyof typeof pvR]) || 0;
+              if (Math.abs(a - b) > NUMERIC_TOLERANCE) {
+                spotCheckOk = false;
+                break;
+              }
+            }
+            if (!spotCheckOk) break;
+            if (Number(packedCtx.sample_size_used) !== Number(recomputedCtx.sample_size_used)) {
+              spotCheckOk = false;
+              break;
+            }
+          }
+          if (spotCheckIndices.length > 0) {
+            report.prophet_spotcheck_ok = spotCheckOk;
+          } else {
+            report.prophet_spotcheck_ok = true;
+          }
+        }
+      } catch (err) {
+        report.prophet_schema_ok = false;
+        report.prophet_hash_ok = false;
+        report.prophet_spotcheck_ok = false;
+        recomputeMismatches.push(
+          `Prophet verification error: ${err instanceof Error ? err.message : String(err)}`
+        );
+      }
+    }
+    // When Prophet snapshot was detected and parsed, prophet_present is already true and we build full lines
+    report.prophet_lines = [
+      `Prophet: ${report.prophet_present ? "present" : "absent"}`,
+      ...(report.prophet_present === true
+        ? [
+            ...(report.prophet_ok_summary ? [report.prophet_ok_summary] : []),
+            `Prophet: schema ${report.prophet_schema_ok ? "ok" : "FAIL"}`,
+            ...(report.prophet_hash_ok !== undefined ? [`Prophet: hash ${report.prophet_hash_ok ? "ok" : "FAIL"}`] : []),
+            ...(report.prophet_spotcheck_ok !== undefined ? [`Prophet: recompute spot-check ${report.prophet_spotcheck_ok ? "ok" : "FAIL"}`] : []),
+          ]
+        : []),
+    ];
 
     report.recompute_ok = recomputeMismatches.length === 0;
     if (!report.recompute_ok) report.mismatches.push(...recomputeMismatches);

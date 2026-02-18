@@ -42,6 +42,19 @@ else
 fi
 echo ""
 
+# --- Timeout Scenario ---
+echo ">>> Running: Timeout Scenario"
+echo "----------------------------------------------"
+if "$SCRIPT_DIR/timeout/run.sh"; then
+    echo ""
+    echo "[PASS] Timeout scenario completed"
+else
+    echo ""
+    echo "[FAIL] Timeout scenario failed"
+    FAILURES=$((FAILURES + 1))
+fi
+echo ""
+
 # --- Tamper Detection Scenario ---
 echo ">>> Running: Tamper Detection Scenario"
 echo "----------------------------------------------"

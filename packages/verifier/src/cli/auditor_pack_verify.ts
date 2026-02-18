@@ -77,6 +77,13 @@ function sha256Node(content: string | Buffer): string {
 export { generateInsurerSummary } from "../auditor_pack_verify_shared.js";
 
 /**
+ * Format prophet_lines for stderr: leading newline (visual separation), one line per entry with '\n', trailing newline.
+ */
+export function formatProphetLinesForStderr(prophetLines: string[]): string {
+  return "\n" + prophetLines.join("\n") + "\n";
+}
+
+/**
  * Main entry point
  */
 export async function main(): Promise<void> {
@@ -94,6 +101,8 @@ export async function main(): Promise<void> {
     recompute_ok: false,
     mismatches: [],
     tool_version: `@pact/verifier ${VERIFIER_VERSION}`,
+    prophet_present: false,
+    prophet_lines: ["Prophet: absent"],
   };
 
   try {
@@ -132,6 +141,12 @@ function outputReport(report: VerifyReport, outPath?: string): void {
 
   // Always output to stdout
   console.log(reportJson);
+
+  // Prophet verification lines to stderr: one line per entry, explicit newlines, visually separated, trailing newline
+  if (report.prophet_lines.length) {
+    const prophetBlock = formatProphetLinesForStderr(report.prophet_lines);
+    console.error(prophetBlock);
+  }
 
   // Optionally write to file
   if (outPath) {

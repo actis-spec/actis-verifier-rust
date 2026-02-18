@@ -1,10 +1,11 @@
-import type { GCView } from '../types';
+import type { GCView, Judgment } from '../types';
 import { badgeToneToCssClass, getOutcomeBadgeStyle } from '../lib/badgeSemantics';
 import { getMoneyMovedDisplay, MONEY_MOVED_UNTRUSTED_NOTE } from '../lib/moneyMovedDisplay';
 import type { IntegrityVerdictKind } from '../lib/integrityVerdict';
 
 interface ExecutionSummaryPanelProps {
   gcView: GCView;
+  judgment?: Judgment | null;
   integrityVerdict?: IntegrityVerdictKind;
   transcriptJson?: string;
   replayVerifyResult?: { errors?: Array<{ round_number?: number; message?: string }> } | null;
@@ -48,13 +49,41 @@ function settlementStatusFromPack(
   return null;
 }
 
+/** Short label for fault domain in termination details (e.g. BUYER_AT_FAULT → BUYER). */
+function responsibleShortLabel(dblDetermination: string | undefined): string {
+  if (!dblDetermination) return '—';
+  const u = dblDetermination.toUpperCase();
+  if (u === 'BUYER_AT_FAULT') return 'BUYER';
+  if (u === 'PROVIDER_AT_FAULT') return 'PROVIDER';
+  return dblDetermination;
+}
+
+/** Termination reason from status (use existing semantics; do not invent). */
+function terminationReason(status: string | undefined, failureCode: string | undefined): string {
+  if (!status) return '—';
+  if (status === 'ABORTED_POLICY') return 'Policy gate';
+  if (status.startsWith('FAILED')) return failureCode ? `${failureCode}` : status;
+  return status;
+}
+
 export default function ExecutionSummaryPanel({
   gcView,
+  judgment,
   integrityVerdict,
   transcriptJson,
   replayVerifyResult,
 }: ExecutionSummaryPanelProps) {
   const es = gcView?.executive_summary;
+  const failureCode =
+    (judgment as { failureCode?: string } | undefined)?.failureCode ??
+    (transcriptJson ? (() => {
+      try {
+        const t = JSON.parse(transcriptJson) as { failure_event?: { code?: string } };
+        return t?.failure_event?.code;
+      } catch {
+        return undefined;
+      }
+    })() : undefined);
 
   const moneyMovedDisplay = getMoneyMovedDisplay(integrityVerdict ?? 'VERIFIED', es?.money_moved);
   const moneyMovedLabel = moneyMovedDisplay.value;
@@ -124,6 +153,42 @@ export default function ExecutionSummaryPanel({
     });
   }
 
+  // Termination details when outcome is not COMPLETED (policy abort, failed, timeout, etc.)
+  const status = es?.status;
+  if (status && status !== 'COMPLETED') {
+    const termResult = failureCode ? `${status} (${failureCode})` : status;
+    stepsWithResult.push({
+      step: 'Termination',
+      event: 'TERMINATION',
+      round: undefined,
+      result: termResult,
+      reason: terminationReason(status, failureCode),
+      resultTone: getOutcomeBadgeStyle(status === 'ABORTED_POLICY' ? 'ABORTED' : status.startsWith('FAILED') ? 'FAILED' : status),
+    });
+    const dbl = judgment?.dblDetermination ?? gcView?.responsibility?.judgment?.fault_domain;
+    if (dbl) {
+      stepsWithResult.push({
+        step: 'Responsible',
+        event: 'RESPONSIBLE',
+        round: undefined,
+        result: responsibleShortLabel(dbl),
+        reason: '—',
+        resultTone: 'warn',
+      });
+    }
+    const requiredAction = judgment?.requiredAction ?? gcView?.responsibility?.judgment?.required_action;
+    if (requiredAction) {
+      stepsWithResult.push({
+        step: 'Required action',
+        event: 'REQUIRED_ACTION',
+        round: undefined,
+        result: requiredAction,
+        reason: '—',
+        resultTone: 'muted',
+      });
+    }
+  }
+
   const moneyMovedClass = badgeToneToCssClass(
     moneyMovedLabel === 'YES' ? 'good' : moneyMovedLabel === 'NO' ? 'bad' : 'warn'
   );
@@ -177,21 +242,21 @@ export default function ExecutionSummaryPanel({
               </tr>
             </thead>
             <tbody>
-              {stepsWithResult.map((row, i) => (
-                <tr key={i}>
-                  <td>{row.step || '—'}</td>
-                  <td>
-                    <span
-                      className={badgeToneToCssClass(
-                        row.result === 'SUCCESS' ? 'good' : row.result === 'FAILED' ? 'bad' : 'warn'
-                      )}
-                    >
-                      {row.result}
-                    </span>
-                  </td>
-                  <td className="execution-summary-reason">{row.reason ?? '—'}</td>
-                </tr>
-              ))}
+              {stepsWithResult.map((row, i) => {
+                const r = row as { result: string; reason?: string; resultTone?: 'good' | 'warn' | 'bad' | 'muted' };
+                const tone = r.resultTone ?? (r.result === 'SUCCESS' ? 'good' : r.result === 'FAILED' ? 'bad' : 'warn');
+                return (
+                  <tr key={i}>
+                    <td>{row.step || '—'}</td>
+                    <td>
+                      <span className={badgeToneToCssClass(tone)}>
+                        {r.result}
+                      </span>
+                    </td>
+                    <td className="execution-summary-reason">{r.reason ?? '—'}</td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>

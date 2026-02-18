@@ -10,6 +10,7 @@
 import bs58 from "bs58";
 import nacl from "tweetnacl";
 import { stableCanonicalize } from "./canonical_pure.js";
+import { getTranscriptHashCanonical } from "./transcript_hash.js";
 import type { TranscriptV4, Signature, ReplayResult } from "./transcript_types.js";
 
 // Re-export types for consumers
@@ -26,18 +27,20 @@ function hexToBytes(hex: string): Uint8Array {
 }
 
 /**
- * Compute transcript hash (excluding final_hash field itself).
- * Canonical content hash; same semantics as SDK replay computeTranscriptHash.
- * Exported for Merkle digest (content-derived leaves) and other integrity use.
- * Uses dynamic import("node:crypto") so browser bundles do not pull in node:crypto at load time.
+ * Full transcript hash (excluding final_hash). Delegates to shared transcript_hash module.
  */
 export async function computeTranscriptHash(transcript: TranscriptV4): Promise<string> {
-  const crypto = await import("node:crypto");
-  const { final_hash, ...transcriptWithoutHash } = transcript;
-  const canonical = stableCanonicalize(transcriptWithoutHash);
-  const hash = crypto.createHash("sha256");
-  hash.update(canonical, "utf8");
-  return hash.digest("hex");
+  const { computeTranscriptHash: compute } = await import("./transcript_hash.js");
+  return compute(transcript, "full");
+}
+
+/**
+ * Compute transcript hash up to failure (excluding failure_event and final_hash).
+ * Delegates to shared transcript_hash module for parity with Viewer.
+ */
+export async function computeFailureEventTranscriptHash(transcript: TranscriptV4): Promise<string> {
+  const { computeTranscriptHash } = await import("./transcript_hash.js");
+  return computeTranscriptHash(transcript, "failure_event");
 }
 
 /**
@@ -218,8 +221,8 @@ export async function replayTranscriptV4(
   }
 
   if (transcript.final_hash) {
-    const { final_hash: _f, ...transcriptWithoutHash } = transcript;
-    const computedFinalHash = sha256Sync(stableCanonicalize(transcriptWithoutHash));
+    const canonical = getTranscriptHashCanonical(transcript, "full");
+    const computedFinalHash = sha256Sync(canonical);
     if (transcript.final_hash !== computedFinalHash) {
       result.ok = false;
       result.integrity_status = "TAMPERED";
@@ -232,8 +235,8 @@ export async function replayTranscriptV4(
   }
 
   if (transcript.failure_event) {
-    const { failure_event, final_hash, ...transcriptUpToFailure } = transcript;
-    const computedFailureHash = sha256Sync(stableCanonicalize(transcriptUpToFailure));
+    const canonical = getTranscriptHashCanonical(transcript, "failure_event");
+    const computedFailureHash = sha256Sync(canonical);
     if (transcript.failure_event.transcript_hash !== computedFailureHash) {
       result.warnings.push(
         `Claimed failure-event transcript_hash did not match computed transcript hash (claimed: ${transcript.failure_event.transcript_hash}, computed: ${computedFailureHash}).`
@@ -304,8 +307,8 @@ async function replayHashChainAsync(
   }
 
   if (transcript.final_hash) {
-    const { final_hash: _f, ...rest } = transcript;
-    const computedFinalHash = await sha256Async(stableCanonicalize(rest));
+    const canonical = getTranscriptHashCanonical(transcript, "full");
+    const computedFinalHash = await sha256Async(canonical);
     if (transcript.final_hash !== computedFinalHash) {
       result.ok = false;
       result.integrity_status = "TAMPERED";
@@ -318,8 +321,8 @@ async function replayHashChainAsync(
   }
 
   if (transcript.failure_event) {
-    const { failure_event, final_hash, ...transcriptUpToFailure } = transcript;
-    const computedFailureHash = await sha256Async(stableCanonicalize(transcriptUpToFailure));
+    const canonical = getTranscriptHashCanonical(transcript, "failure_event");
+    const computedFailureHash = await sha256Async(canonical);
     if (transcript.failure_event.transcript_hash !== computedFailureHash) {
       result.warnings.push(
         `Claimed failure-event transcript_hash did not match computed transcript hash (claimed: ${transcript.failure_event.transcript_hash}, computed: ${computedFailureHash}).`

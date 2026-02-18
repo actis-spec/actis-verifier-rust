@@ -43,10 +43,13 @@ export function getConstitutionPath(constitutionPath?: string): string {
   return path;
 }
 
-/** Read raw constitution content (for verify_auditor_pack_core). */
+/** Read raw constitution content (for verify_auditor_pack_core and tests). */
 export function getConstitutionContent(constitutionPath?: string): string {
   return readFileSync(getConstitutionPath(constitutionPath), "utf8");
 }
+
+/** Alias for tests: standard constitution content from canonical path. */
+export const getStandardConstitutionContent = getConstitutionContent;
 
 export function loadConstitution(constitutionPath?: string): { version: "constitution/1.0"; hash: string } {
   const content = getConstitutionContent(constitutionPath);

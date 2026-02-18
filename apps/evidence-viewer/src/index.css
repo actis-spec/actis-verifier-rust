@@ -1,7 +1,8 @@
+@import './styles/tokens.css';
+
 /* Typography + spacing – aligned with pactprotocol.com */
 :root {
-  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
-  --font-heading: 'Inter', var(--font-sans);
+  --font-heading: var(--font-sans);
   --font-mono: ui-monospace, 'SF Mono', 'Cascadia Code', 'Segoe UI Mono', 'Consolas', 'Courier New', monospace;
 
   --font-size-base: 15px;
@@ -16,21 +17,24 @@
   --line-height-tight: 1.25;
   --letter-spacing: 0;
 
-  /* 8px spacing scale */
+  /* 8px spacing scale + rhythm (match website) */
   --s0: 4px;
   --s1: 8px;
+  --gap-row: 12px;
   --s2: 16px;
   --s3: 24px;
   --s4: 32px;
   --s5: 40px;
+  --section-padding: 32px;
+  --card-padding: 24px;
 
   /* Button styling */
   --radius-btn: 6px;
   --btn-height: 36px;
 
-  /* Panel styling */
-  --panel-radius: 12px;
-  --panel-padding: 24px;
+  /* Panel / card (match website) */
+  --panel-radius: var(--radius-lg, 12px);
+  --panel-padding: var(--card-padding, 24px);
 }
 
 * {

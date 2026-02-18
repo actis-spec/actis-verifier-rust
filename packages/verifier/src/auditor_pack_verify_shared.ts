@@ -5,6 +5,8 @@
 import type { TranscriptV4 } from "./util/transcript_types.js";
 import type { GCView } from "./gc_view/renderer.js";
 import type { JudgmentArtifact } from "./dbl/blame_resolver_v1.js";
+import type { ProphetSnapshotV1 } from "@pact/prophet";
+import { buildProphetBlockForInsurerSummary } from "./prophet_summary.js";
 
 type ArtifactKind = "gc_view" | "judgment" | "insurer_summary";
 
@@ -13,6 +15,7 @@ function extractDeterministicGcView(obj: Record<string, unknown>): Record<string
   const deterministicFields = [
     "version", "constitution", "gc_takeaways", "subject", "executive_summary",
     "integrity", "policy", "responsibility", "responsibility_trace", "evidence_index", "timeline",
+    "prophet",
   ];
   for (const field of deterministicFields) {
     if (field in obj) result[field] = obj[field];
@@ -56,7 +59,8 @@ export function stripNondeterministic(obj: Record<string, unknown>, kind: Artifa
 export async function generateInsurerSummary(
   transcript: TranscriptV4,
   gcView: GCView,
-  judgment: JudgmentArtifact
+  judgment: JudgmentArtifact,
+  prophetSnapshot?: ProphetSnapshotV1 | null
 ): Promise<Record<string, unknown>> {
   type Tier = "A" | "B" | "C";
   function tierFromPassport(score: number): Tier {
@@ -118,6 +122,9 @@ export async function generateInsurerSummary(
   };
   if (auditTier != null) result.audit_tier = auditTier;
   if (transcript.metadata?.audit_sla != null) result.audit_sla = transcript.metadata.audit_sla;
+  if (prophetSnapshot != null) {
+    result.prophet = buildProphetBlockForInsurerSummary(prophetSnapshot);
+  }
   // Economic details from last ACCEPT round (deterministic for pack verify recompute)
   const acceptRound = [...transcript.rounds].reverse().find((r) => r.round_type === "ACCEPT");
   if (acceptRound?.content_summary && typeof acceptRound.content_summary === "object") {

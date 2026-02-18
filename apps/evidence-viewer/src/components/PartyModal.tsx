@@ -203,12 +203,14 @@ export default function PartyModal({
     >
       <div className="party-modal" ref={modalRef} onClick={(e) => e.stopPropagation()}>
         <div className="party-modal-header">
-          <h2 id="party-modal-title" className="party-modal-title">
-            Passport — <span className="party-modal-title-badge">{passportTitleSuffix}</span>
-          </h2>
-          <p id="party-modal-desc" className="party-modal-subtitle">
-            Party overview, rounds participated, and local history (from loaded pack/snapshot)
-          </p>
+          <div className="party-modal-title-wrap">
+            <h2 id="party-modal-title" className="party-modal-title">
+              Passport — <span className="party-modal-title-badge">{passportTitleSuffix}</span>
+            </h2>
+            <p id="party-modal-desc" className="party-modal-subtitle">
+              Party overview, rounds participated, and local history (from loaded pack/snapshot)
+            </p>
+          </div>
           <button
             type="button"
             className="party-modal-close"
@@ -275,7 +277,7 @@ export default function PartyModal({
               </div>
               {(() => {
                 const envUrl = (import.meta.env.VITE_ANCHOR_ONBOARDING_URL ?? '').toString().trim();
-                const baseUrl = envUrl || (import.meta.env.DEV ? 'http://localhost:5175' : ''); // Production: link hidden unless VITE_ANCHOR_ONBOARDING_URL is set
+                const baseUrl = envUrl || (import.meta.env.DEV ? 'http://localhost:5176' : ''); // Production: link hidden unless VITE_ANCHOR_ONBOARDING_URL is set
                 if (!baseUrl) return null;
                 const onboardingUrl = `${baseUrl}${baseUrl.includes('?') ? '&' : '?'}pubkey=${encodeURIComponent(pubkey)}`;
                 return (
@@ -321,7 +323,7 @@ export default function PartyModal({
                   </div>
                   {(() => {
                     const envUrl = (import.meta.env.VITE_ANCHOR_ONBOARDING_URL ?? '').toString().trim();
-                    const baseUrl = envUrl || (import.meta.env.DEV ? 'http://localhost:5175' : ''); // Production: link hidden unless VITE_ANCHOR_ONBOARDING_URL is set
+                    const baseUrl = envUrl || (import.meta.env.DEV ? 'http://localhost:5176' : ''); // Production: link hidden unless VITE_ANCHOR_ONBOARDING_URL is set
                     if (!baseUrl) return null;
                     const manageUrl = `${baseUrl}${baseUrl.includes('?') ? '&' : '?'}pubkey=${encodeURIComponent(pubkey)}`;
                     return (

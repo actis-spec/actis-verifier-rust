@@ -58,7 +58,12 @@ function baseGcView(overrides: Partial<GCView['executive_summary'] & { hash_chai
   };
 }
 
-function packWithIntegrity(integrity: IntegrityResult | undefined, gcView: GCView, judgment: Judgment = baseJudgment): AuditorPackData {
+function packWithIntegrity(
+  integrity: IntegrityResult | undefined,
+  gcView: GCView,
+  judgment: Judgment = baseJudgment,
+  packVerifyResult?: { recompute_ok?: boolean; checksums_ok?: boolean; mismatches?: string[] }
+): AuditorPackData {
   return {
     manifest: baseManifest,
     gcView,
@@ -69,6 +74,7 @@ function packWithIntegrity(integrity: IntegrityResult | undefined, gcView: GCVie
     transcriptId: 'test-transcript-id',
     source: 'drag_drop',
     integrityResult: integrity,
+    ...(packVerifyResult != null && { packVerifyResult }),
   };
 }
 
@@ -116,17 +122,19 @@ export function mockPackTrustedTimeout(): AuditorPackData {
   );
 }
 
-/** Produces UNTRUSTED_INVALID: INVALID + UNTRUSTED */
+/** Produces UNTRUSTED_INVALID: INVALID + UNTRUSTED (recompute failed, e.g. transcript claim mismatch; not TAMPERED) */
 export function mockPackUntrustedInvalid(): AuditorPackData {
   return packWithIntegrity(
     {
-      status: 'VALID', // viewer can set INVALID from subchecks
-      hashChain: { status: 'INVALID' },
+      status: 'TAMPERED', // loadPack sets this from recompute_ok false; verdict logic yields INVALID when no constitution mismatch
+      hashChain: { status: 'VALID' },
       signatures: { status: 'VALID', verifiedCount: 1, totalCount: 1, failures: [] },
-      checksums: { status: 'VALID', checkedCount: 0, totalCount: 0, failures: [] },
-      warnings: [],
+      checksums: { status: 'VALID', checkedCount: 1, totalCount: 1, failures: [] },
+      warnings: ['derived/gc_view.json mismatch after canonicalization (...)'],
     },
-    baseGcView({ hash_chain: 'INVALID' })
+    baseGcView(), // hash_chain VALID so only recompute_ok drives INVALID
+    baseJudgment,
+    { recompute_ok: false, checksums_ok: true, mismatches: ['derived/gc_view.json mismatch after canonicalization (...)'] }
   );
 }
 

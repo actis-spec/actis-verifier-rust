@@ -1,0 +1,61 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "pact-outcome-events-pack/1.0/schema.json",
+  "title": "Pact Outcome Events (Pack) v1",
+  "description": "Schema for derived/outcome_events.json inside auditor/claims packs. Outcome events reference a transcript and optional outcome/failure metadata.",
+  "type": "object",
+  "additionalProperties": true,
+  "required": ["schema_version", "events"],
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "const": "pact_outcome_events_pack/1.0",
+      "description": "Schema version for this artifact."
+    },
+    "transcript_id": {
+      "type": "string",
+      "description": "Transcript this outcome events artifact applies to (pack scope)."
+    },
+    "events": {
+      "type": "array",
+      "description": "Ordered list of outcome events.",
+      "items": {
+        "type": "object",
+        "additionalProperties": true,
+        "required": ["event_type", "timestamp_ms", "ref"],
+        "properties": {
+          "event_type": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Canonical event type (e.g. authenticity_confirmed, delivery_verified, dispute_resolved)."
+          },
+          "timestamp_ms": {
+            "type": "number",
+            "description": "Unix timestamp in milliseconds for the event."
+          },
+          "ref": {
+            "type": "string",
+            "description": "Reference to transcript or evidence (e.g. transcript_id)."
+          },
+          "transcript_id": {
+            "type": "string",
+            "description": "Transcript ID when not conveyed by ref."
+          },
+          "outcome_category": {
+            "type": "string",
+            "description": "Actuarial outcome category when present (SUCCESS, POLICY_ABORT, TIMEOUT, DISPUTE, COUNTERPARTY_FAULT)."
+          },
+          "failure_code": {
+            "type": "string",
+            "description": "Failure code when present (e.g. PACT-101)."
+          },
+          "evidence_refs": {
+            "type": "array",
+            "items": { "type": "string" },
+            "description": "Evidence references when present."
+          }
+        }
+      }
+    }
+  }
+}

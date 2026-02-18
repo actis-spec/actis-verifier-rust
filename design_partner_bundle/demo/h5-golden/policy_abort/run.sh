@@ -26,7 +26,7 @@
 set -e
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-REPO_ROOT="$(cd "$SCRIPT_DIR/../../.." && pwd)"
+REPO_ROOT="$(cd "$SCRIPT_DIR/../../../.." && pwd)"
 FIXTURE="$REPO_ROOT/fixtures/failures/PACT-101-policy-violation.json"
 AUDITOR_PACK="$SCRIPT_DIR/auditor_pack_101.zip"
 VERIFIER="$REPO_ROOT/bin/pact-verifier.mjs"
@@ -45,7 +45,8 @@ echo "Step 1: Generating auditor pack..." >&2
 
 "$VERIFIER" auditor-pack \
     --transcript "$FIXTURE" \
-    --out "$AUDITOR_PACK"
+    --out "$AUDITOR_PACK" \
+    --include-prophet
 
 if [ ! -f "$AUDITOR_PACK" ]; then
     echo "ERROR: Failed to generate auditor pack" >&2

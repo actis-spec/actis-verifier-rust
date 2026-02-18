@@ -207,7 +207,8 @@ When negotiation completes successfully:
 When negotiation fails:
 
 1. Create `FailureEvent` object (see FAILURE_TAXONOMY.md)
-2. Compute `failure_event.transcript_hash = SHA-256(canonical_json(transcript_up_to_failure))`
+2. Compute `failure_event.transcript_hash = SHA-256(canonical_json(transcript_up_to_failure))`  
+   **Rule:** `transcript_up_to_failure` MUST be the transcript with **`failure_event`** and **`final_hash`** omitted (non-self-referential; the hashed payload must not contain `failure_event` or `failure_event.transcript_hash`).
 3. Set `failure_event` field
 4. Compute `final_hash = SHA-256(canonical_json(transcript_without_final_hash))`
 5. Set `final_hash` field

@@ -37,28 +37,34 @@ if [ -d "$DEMO_DEST" ]; then
     echo "  Running success scenario..."
     (cd "$DEMO_DEST/success" && bash run.sh > /dev/null 2>&1) || true
     if [ -f "$DEMO_DEST/success/auditor_pack_success.zip" ]; then
-      cp "$DEMO_DEST/success/auditor_pack_success.zip" "$PACKS_DEST/" 2>/dev/null || true
-      echo "    ✓ Generated auditor_pack_success.zip"
+      echo "    ✓ Generated auditor_pack_success.zip (in demo/h5-golden/success/)"
     fi
   fi
-  
+
   # Run policy_abort scenario
   if [ -f "$DEMO_DEST/policy_abort/run.sh" ]; then
     echo "  Running policy_abort scenario..."
     (cd "$DEMO_DEST/policy_abort" && bash run.sh > /dev/null 2>&1) || true
     if [ -f "$DEMO_DEST/policy_abort/auditor_pack_101.zip" ]; then
-      cp "$DEMO_DEST/policy_abort/auditor_pack_101.zip" "$PACKS_DEST/" 2>/dev/null || true
-      echo "    ✓ Generated auditor_pack_101.zip"
+      echo "    ✓ Generated auditor_pack_101.zip (in demo/h5-golden/policy_abort/)"
     fi
   fi
-  
+
+  # Run timeout scenario
+  if [ -f "$DEMO_DEST/timeout/run.sh" ]; then
+    echo "  Running timeout scenario..."
+    (cd "$DEMO_DEST/timeout" && bash run.sh > /dev/null 2>&1) || true
+    if [ -f "$DEMO_DEST/timeout/auditor_pack_timeout.zip" ]; then
+      echo "    ✓ Generated auditor_pack_timeout.zip (in demo/h5-golden/timeout/)"
+    fi
+  fi
+
   # Run tier3 scenario (tier T3 + SLA "daily digest")
   if [ -f "$DEMO_DEST/tier3/run.sh" ]; then
     echo "  Running tier3 scenario..."
     (cd "$DEMO_DEST/tier3" && bash run.sh > /dev/null 2>&1) || true
     if [ -f "$DEMO_DEST/tier3/auditor_pack_tier3.zip" ]; then
-      cp "$DEMO_DEST/tier3/auditor_pack_tier3.zip" "$PACKS_DEST/" 2>/dev/null || true
-      echo "    ✓ Generated auditor_pack_tier3.zip"
+      echo "    ✓ Generated auditor_pack_tier3.zip (in demo/h5-golden/tier3/)"
     fi
   fi
 

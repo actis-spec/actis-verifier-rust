@@ -74,9 +74,17 @@ function getSignaturesCounts(pack: AuditorPackData): { verified: number; total: 
   return { verified, total };
 }
 
+/** True if verifier reported constitution or manifest mismatch (drives "Regenerate required" banner only). */
+function hasConstitutionOrManifestMismatch(pack: AuditorPackData): boolean {
+  const mismatches = (pack.packVerifyResult as { mismatches?: string[] } | undefined)?.mismatches ?? [];
+  return mismatches.some((m) => /Constitution|manifest|Missing constitution/i.test(m));
+}
+
 /**
  * Derives a single canonical integrity verdict from pack subchecks.
- * Priority: TAMPERED > INDETERMINATE (if explicit) > INVALID (any subcheck failed) > VERIFIED.
+ * TAMPERED: checksums_ok=false, signatures invalid, hash chain invalid, or constitution mismatch.
+ * INVALID: recompute_ok=false but not constitution/manifest (e.g. transcript claim mismatch); still red, no "Regenerate required".
+ * Priority: TAMPERED > INVALID > INDETERMINATE > VERIFIED.
  */
 export function getIntegrityVerdict(pack: AuditorPackData): IntegrityVerdict {
   const ir = pack.integrityResult as IntegrityResult | undefined;
@@ -93,22 +101,31 @@ export function getIntegrityVerdict(pack: AuditorPackData): IntegrityVerdict {
     recomputeOk,
   };
 
-  // 1) Tamper: recompute failed or pack/viewer already says TAMPERED
-  if (recomputeOk === false || ir?.status === 'TAMPERED') {
-    return { verdict: 'TAMPERED', color: 'red', details };
-  }
-
-  // 2) Explicit INDETERMINATE from pack (e.g. no verifier run), and not tampered
-  if (ir?.status === 'INDETERMINATE') {
-    return { verdict: 'INDETERMINATE', color: 'amber', details };
-  }
-
-  // 3) Any subcheck failed -> INVALID (evidence not trustworthy)
   const checksumsInvalid = checksumsOk === false;
   const hashChainInvalid = hashChainOk === false;
   const sigsNotFull = sigsTotal > 0 && sigsVerified < sigsTotal;
+
+  // 1) TAMPERED: checksums failed, signatures invalid, hash chain broken, or constitution/manifest mismatch
   if (checksumsInvalid || hashChainInvalid || sigsNotFull) {
+    return { verdict: 'TAMPERED', color: 'red', details };
+  }
+  if (recomputeOk === false && hasConstitutionOrManifestMismatch(pack)) {
+    return { verdict: 'TAMPERED', color: 'red', details };
+  }
+
+  // 2) INVALID: recompute failed for other reasons (e.g. transcript_hash claim mismatch); not "Regenerate required"
+  // Check before ir?.status so we don't treat pack-loaded status (from recompute_ok) as TAMPERED
+  if (recomputeOk === false) {
     return { verdict: 'INVALID', color: 'red', details };
+  }
+
+  if (ir?.status === 'TAMPERED') {
+    return { verdict: 'TAMPERED', color: 'red', details };
+  }
+
+  // 3) Explicit INDETERMINATE from pack (e.g. no verifier run)
+  if (ir?.status === 'INDETERMINATE') {
+    return { verdict: 'INDETERMINATE', color: 'amber', details };
   }
 
   // 4) All pass

@@ -58,6 +58,15 @@ Complete index of all PACT documentation for easy reference.
 - **[architecture/PACT_GUARANTEES.md](./architecture/PACT_GUARANTEES.md)** - PACT guarantees and commitments
 - **[architecture/PACT_COMPATIBILITY.md](./architecture/PACT_COMPATIBILITY.md)** - Compatibility information
 
+### Constitution & Governance
+- **[architecture/PACT_CONSTITUTION_V1.md](./architecture/PACT_CONSTITUTION_V1.md)** - Pact Constitution v1 (Rules of Evidence, DET-1, INT-1, DBL, LVSH)
+- **[CONSTITUTION_APPENDIX_P_PROPHET.md](./CONSTITUTION_APPENDIX_P_PROPHET.md)** - Constitution Appendix P – Prophet Actuarial Specification v1 (dimensions, outcome taxonomy, backoff levels, frozen constants)
+- **[JUDGMENT_ARTIFACT_SHAPE.md](./JUDGMENT_ARTIFACT_SHAPE.md)** - Canonical shape of derived/judgment.json (DBL v2, version format, required fields, camelCase, link to DBL and failure taxonomy)
+- **[PROPHET_OVERVIEW.md](./PROPHET_OVERVIEW.md)** - Prophet overview & release notes (what it does, deterministic/offline, evidence bundles, Evidence Viewer)
+- **[PARTNER_ONBOARDING_PROPHET.md](./PARTNER_ONBOARDING_PROPHET.md)** - Partner onboarding for Prophet (quickstart, what to send for evaluation, what we return, email snippet)
+- **[EVIDENCE_VIEWER_VERIFICATION_CHECKLIST.md](./EVIDENCE_VIEWER_VERIFICATION_CHECKLIST.md)** - Canonical verification checklist for the four demo packs (Success, 101, Timeout, Tamper) before release
+- **[ANNOUNCEMENT_PREP_PROPHET.md](./ANNOUNCEMENT_PREP_PROPHET.md)** - Announcement prep checklist (screenshots, draft thread/email, optional screen demo) after release
+
 ## v2 Development
 
 **Working on v2?** See:
@@ -184,9 +193,13 @@ Complete index of all PACT documentation for easy reference.
 
 **Evidence Viewer (Auditor Packs):**
 1. From repo root, use the **verified command set (version-pinned)** in [README.md](../README.md#verified-command-set-version-pinned): `pnpm install` → `./design_partner_bundle/verify_all.sh` → `pnpm --filter @pact/evidence-viewer dev`. Run viewer dev from the **same repo root** (see [WORKFLOW_CONVENTIONS.md](./WORKFLOW_CONVENTIONS.md)).
-2. Open the URL Vite prints (e.g. http://localhost:5173); load an Auditor Pack ZIP (upload or demo dropdown); optionally **Load Passport Snapshot** (JSON from Boxer) for identity badges and trust signals.
-3. Use Copy Transcript ID; Export GC View / Insurer Summary PDFs; Generate Claims Intake Package; view Passport Panel.
-4. See [gc/EVIDENCE_VIEWER_SPEC.md](./gc/EVIDENCE_VIEWER_SPEC.md), [BOXER.md](./BOXER.md) (trust snapshots), and repo root `apps/evidence-viewer/README.md`.
+2. For demos: run `pnpm evidence-viewer:demo-packs` to copy canonical demo packs, then open the URL (e.g. http://localhost:5173) and use the **Demos** tab to load Success, Policy abort, Timeout, Tamper. Or load an Auditor Pack ZIP via upload; optionally **Load Passport Snapshot** (JSON from Boxer) for identity badges and trust signals.
+3. Use Copy Transcript ID; Export GC View / Insurer Summary PDFs; Generate Claims Intake Package; view Passport Panel and **Prophet Score** panel (when pack includes Prophet snapshot).
+4. See [gc/EVIDENCE_VIEWER_SPEC.md](./gc/EVIDENCE_VIEWER_SPEC.md), [BOXER.md](./BOXER.md) (trust snapshots), [PROPHET_OVERVIEW.md](./PROPHET_OVERVIEW.md), and repo root `apps/evidence-viewer/README.md`.
+
+**Prophet (partner evaluation):**
+1. Read [PARTNER_ONBOARDING_PROPHET.md](./PARTNER_ONBOARDING_PROPHET.md) for what to send and what we return.
+2. Local demo: `pnpm evidence-viewer:demo-packs` then `pnpm evidence-viewer:dev`; open the **Demos** tab and click Load demo on each card. Or run `./bin/prophet_demo.sh` and drag-drop the generated zips into the viewer; use Recent Packs to compare. Prophet Score panel shows outcome probabilities and drift when present.
 
 **Passport Registry (multi-source ready):**
 1. Recompute from multiple transcript directories: `node packages/verifier/dist/bin/pact-verifier.js passport-v1-recompute --transcripts-dir dir1 --transcripts-dir dir2`

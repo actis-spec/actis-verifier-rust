@@ -28,7 +28,7 @@ import {
   getCanonicalExplanation,
   getIntegrityBadge,
   getOutcomeBadge,
-  getSummaryExplanationLine,
+  getSummaryReasonLine,
   isSummaryBlocked,
   isIndeterminate as isIndeterminateState,
 } from '../lib/summaryState';
@@ -83,8 +83,8 @@ export default function SummaryPanel({ packData, boxerSnapshot, onOpenParty }: S
   });
   const integrityBadge = getIntegrityBadge(summaryState);
   const outcomeBadgeInfo = getOutcomeBadge(summaryState, classifiedOutcome);
-  const explanationLine = getSummaryExplanationLine(summaryState, classifiedOutcome);
   const canonicalExplanation = getCanonicalExplanation(summaryState, classifiedOutcome, verdict.verdict);
+  const reasonLine = getSummaryReasonLine(outcomeInput, classifiedOutcome);
   const blocked = isSummaryBlocked(summaryState);
   const isIndeterminate = isIndeterminateState(summaryState);
 
@@ -138,11 +138,16 @@ export default function SummaryPanel({ packData, boxerSnapshot, onOpenParty }: S
     }
   }, [transcriptId]);
 
+  const zipFileName = packData.fileName ?? packData.zipFile?.name ?? packData.demoPublicPath ?? '—';
+
   return (
     <section className="summary-panel panel" aria-label="Transaction summary">
       <div className="summary-panel-header">
         <h2 className="summary-panel-title">Summary</h2>
         <BadgeLegend />
+        <p className="summary-loaded-file" role="status" aria-label="Loaded pack file">
+          Loaded file: <code className="summary-loaded-file-name">{zipFileName}</code>
+        </p>
         <div className="summary-header-badges">
           <div
             className={`summary-integrity-banner ${badgeToneToCssClass(getIntegrityBadgeStyle(verdict.verdict))}${getIntegrityBadgeModifier(verdict.verdict) ? ' summary-integrity-banner-tampered' : ''}`}
@@ -161,15 +166,32 @@ export default function SummaryPanel({ packData, boxerSnapshot, onOpenParty }: S
           </div>
         </div>
       </div>
-
-      <div className="summary-canonical-explanation" role="status" aria-label="Canonical explanation">
-        <p className="summary-canonical-p1">{canonicalExplanation.paragraph1}</p>
-        <p className="summary-canonical-p2">{canonicalExplanation.paragraph2}</p>
+      <div className="summary-meta-grid summary-meta-grid-two-col" role="status" aria-label="Evidence header">
+        <span className="summary-meta-label">Transcript ID</span>
+        <div className="summary-meta-value summary-meta-value-copy">
+          <code title={transcriptId}>{summaryTruncate(transcriptId, 32)}</code>
+          <button type="button" className="summary-copy-btn" onClick={copyTranscript} title="Copy Transcript ID">
+            {transcriptCopied ? 'Copied' : 'Copy'}
+          </button>
+        </div>
+        <span className="summary-meta-label">Parties</span>
+        <span className="summary-meta-value">
+          {packData.gcView?.integrity?.signatures_verified != null
+            ? `${packData.gcView.integrity.signatures_verified.verified ?? '—'}/${packData.gcView.integrity.signatures_verified.total ?? '—'} signed`
+            : '—'}
+        </span>
+        <span className="summary-meta-label">Outcome</span>
+        <span className={`summary-meta-value summary-evidence-outcome ${badgeToneToCssClass(getOutcomeBadgeStyle(outcomeBadgeInfo.label))}`}>
+          {outcomeBadgeInfo.label}
+        </span>
+        <span className="summary-meta-label">Reason</span>
+        <span className="summary-meta-value">{reasonLine}</span>
       </div>
 
-      <p className="summary-explanation" role="status">
-        {explanationLine}
-      </p>
+      <div className="summary-narrative" role="status" aria-label="Canonical explanation">
+        <p className="summary-narrative-p">{canonicalExplanation.paragraph1}</p>
+        <p className="summary-narrative-p">{canonicalExplanation.paragraph2}</p>
+      </div>
 
       {blocked && (
         <div className="summary-warning-banner summary-warning-integrity" role="alert">

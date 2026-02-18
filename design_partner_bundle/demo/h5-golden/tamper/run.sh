@@ -19,7 +19,7 @@
 set -e
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-REPO_ROOT="$(cd "$SCRIPT_DIR/../../.." && pwd)"
+REPO_ROOT="$(cd "$SCRIPT_DIR/../../../.." && pwd)"
 VERIFIER="$REPO_ROOT/bin/pact-verifier.mjs"
 
 SOURCE_PACK="$SCRIPT_DIR/../success/auditor_pack_success.zip"
@@ -94,6 +94,26 @@ console.error('  Original status: ' + originalStatus);
 console.error('  Tampered status: TAMPERED_STATUS');
 "
 
+echo "" >&2
+
+# -----------------------------------------------------------------------------
+# Step 2b: Tamper manifest prophet_snapshot_hash if present (Prophet hash mismatch)
+# -----------------------------------------------------------------------------
+MANIFEST_FILE="$WORK_DIR/manifest.json"
+if [ -f "$MANIFEST_FILE" ]; then
+  export MANIFEST_FILE
+  node -e "
+const fs = require('fs');
+const path = process.env.MANIFEST_FILE;
+const data = JSON.parse(fs.readFileSync(path, 'utf8'));
+if (data.prophet_snapshot_hash) {
+  const orig = data.prophet_snapshot_hash;
+  data.prophet_snapshot_hash = orig.slice(0, -1) + (orig.slice(-1) === 'a' ? 'b' : 'a');
+  fs.writeFileSync(path, JSON.stringify(data, null, 2));
+  console.error('  Tampered manifest.prophet_snapshot_hash (Prophet hash mismatch)');
+}
+" 2>/dev/null || true
+fi
 echo "" >&2
 
 # -----------------------------------------------------------------------------

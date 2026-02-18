@@ -16,7 +16,7 @@ pnpm install
 pnpm --filter @pact/evidence-viewer dev
 ```
 
-Open the URL Vite prints (e.g. http://localhost:5173). The **Load Demo Pack** dropdown loads from `apps/evidence-viewer/public/packs/` (synced from `design_partner_bundle/packs/` by `verify_all.sh`).
+Open the URL Vite prints (e.g. http://localhost:5173). In the Demos tab, use **Copy path** for the canonical folder `design_partner_bundle/demo/h5-golden/`, then open or drag-drop packs from that folder (the viewer does not load from `public/packs`).
 
 ---
 

@@ -174,6 +174,49 @@ export interface IntegrityResult {
   warnings: string[];
 }
 
+/** Prophet artifact (optional derived artifact; see schemas/pact_prophet_artifact_v0.md). */
+export interface ProphetArtifact {
+  version: string;
+  transcript_id?: string;
+  generated_at_ms?: number;
+  [key: string]: unknown;
+}
+
+/** prophet_snapshot_v1 context result (Constitution Appendix P). */
+export interface ProphetContextResultView {
+  context_level_used: number;
+  context_key_used: string;
+  sample_size_used: number;
+  probability_vector: {
+    SUCCESS: number;
+    POLICY_ABORT: number;
+    TIMEOUT: number;
+    DISPUTE: number;
+    COUNTERPARTY_FAULT: number;
+  };
+  confidence: number;
+  confidence_interval: Record<string, { lower: number; upper: number }>;
+  stability_score: number;
+  drift_flag: boolean;
+  drift_magnitude: number;
+  /** LOW | MEDIUM | HIGH from sample size (Appendix P). Optional for backward compatibility. */
+  data_sufficiency?: 'LOW' | 'MEDIUM' | 'HIGH';
+  explanation: {
+    backoff_reason?: string;
+    data_sufficiency: string;
+  };
+}
+
+/** prophet_snapshot_v1 (derived/prophet_snapshot_v1.json). */
+export interface ProphetSnapshotV1View {
+  schema_version: 'prophet_snapshot_v1';
+  prophet_spec_version: string;
+  constitution_version: string;
+  subject_id: string;
+  generated_from: string[];
+  contexts: ProphetContextResultView[];
+}
+
 /** Passport/Boxer snapshot (e.g. manifest.passport_snapshot or derived/passport_snapshot.json). */
 export interface PassportSnapshotView {
   version?: string;
@@ -247,6 +290,8 @@ export interface AuditorPackData {
   replayVerifyResult?: unknown;
   /** How the pack was loaded; drives verify command (repo-root path vs <file>). */
   source: 'demo_public' | 'drag_drop';
+  /** SHA-256 (hex) of the loaded zip bytes; used for pack fingerprint. */
+  zipSha256?: string;
   /** When source === 'demo_public': path under public (e.g. "packs/auditor_pack_success.zip"). */
   demoPublicPath?: string;
   /** When source === 'drag_drop': original file name (e.g. "my_pack.zip"). */
@@ -257,6 +302,10 @@ export interface AuditorPackData {
   integrityResult?: IntegrityResult;
   /** Passport/Boxer snapshot when pack contains derived/passport_snapshot.json or manifest.passport_snapshot. */
   boxerSnapshot?: PassportSnapshotView | null;
+  /** Prophet artifact when pack contains derived/prophet_artifact.json (legacy). */
+  prophetArtifact?: ProphetArtifact | null;
+  /** Prophet snapshot v1 when pack contains derived/prophet_snapshot_v1.json. */
+  prophetSnapshot?: ProphetSnapshotV1View | null;
   /** Temporary debug info for INDETERMINATE (which step failed, found files, etc.). */
   integrityDebug?: {
     transcriptFound: boolean;

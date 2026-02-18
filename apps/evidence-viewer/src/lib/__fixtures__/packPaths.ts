@@ -1,14 +1,14 @@
 /**
  * Paths to canonical packs for golden tests.
- * Packs are read from apps/evidence-viewer/public/packs/ (or design_partner_bundle/packs) at test time.
- * CI: ensure packs exist in public/packs (e.g. copy from design_partner_bundle or commit fixtures).
+ * Single source of truth: design_partner_bundle/demo/h5-golden/<scenario>/.
+ * Do not use public/packs or design_partner_bundle/packs.
  */
 
 import { existsSync } from 'fs';
 import { join } from 'path';
 
-const FROM_TEST_DIR = join(__dirname, '../../public/packs');
-const FROM_ROOT = join(__dirname, '../../../../../design_partner_bundle/packs');
+const REPO_ROOT = join(__dirname, '../../../../../');
+const CANONICAL_DEMO = join(REPO_ROOT, 'design_partner_bundle/demo/h5-golden');
 
 export const PACK_NAMES = {
   success: 'auditor_pack_success.zip',
@@ -17,20 +17,26 @@ export const PACK_NAMES = {
   tamper: 'auditor_pack_semantic_tampered.zip',
 } as const;
 
-function resolvePackPath(name: string): string {
-  const inPublic = join(FROM_TEST_DIR, name);
-  if (existsSync(inPublic)) return inPublic;
-  const inBundle = join(FROM_ROOT, name);
-  if (existsSync(inBundle)) return inBundle;
-  return inPublic; // fallback for exists check
+const SCENARIO_DIR: Record<keyof typeof PACK_NAMES, string> = {
+  success: 'success',
+  abort101: 'policy_abort',
+  timeout420: 'timeout',
+  tamper: 'tamper',
+};
+
+function resolvePackPath(name: keyof typeof PACK_NAMES): string {
+  const scenario = SCENARIO_DIR[name];
+  const fileName = PACK_NAMES[name];
+  const path = join(CANONICAL_DEMO, scenario, fileName);
+  return path;
 }
 
 export function getPackPath(name: keyof typeof PACK_NAMES): string {
-  return resolvePackPath(PACK_NAMES[name]);
+  return resolvePackPath(name);
 }
 
 export function packExists(name: keyof typeof PACK_NAMES): boolean {
-  return existsSync(resolvePackPath(PACK_NAMES[name]));
+  return existsSync(resolvePackPath(name));
 }
 
 export const GOLDEN_EXPECTATIONS = {

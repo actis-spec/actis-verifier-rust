@@ -1,0 +1,28 @@
+{
+  "name": "@pact/prophet",
+  "version": "0.1.0",
+  "description": "Pact Prophet – Actuarial specification and outcome aggregation (Constitution Appendix P)",
+  "private": true,
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": ["dist", "README.md"],
+  "scripts": {
+    "build": "pnpm run clean && node ../../node_modules/tsup/dist/cli-default.js src/index.ts --format esm --dts --clean --tsconfig tsconfig.build.json",
+    "clean": "rm -rf dist",
+    "test": "node ../../node_modules/vitest/vitest.mjs run",
+    "test:watch": "node ../../node_modules/vitest/vitest.mjs watch"
+  },
+  "devDependencies": {
+    "@types/node": "^20.10.6",
+    "tsup": "^8.5.1",
+    "typescript": "^5.3.3",
+    "vitest": "^1.6.1"
+  }
+}

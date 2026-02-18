@@ -16,9 +16,9 @@ pnpm --filter @pact/evidence-viewer dev
 
 Then:
 
-1. **Verify packs offline** — `verify_all.sh` runs `pact-verifier auditor-pack-verify` on all packs (no network).
-2. **Viewer demo dropdown** — Loads only from `apps/evidence-viewer/public/packs/*.zip`. `verify_all.sh` runs `scripts/sync_viewer_packs.sh` so those packs match `design_partner_bundle/packs/` (canonical source).
-3. **Two canonical pilots** — In the viewer: **Load Demo Pack** → **Autonomous API Procurement (Success)** or **Art Acquisition (Success)**. Then **Load Passport Snapshot** → choose from `design_partner_bundle/fixtures/snapshots/` (e.g. `passport_api_enterprise.json`, `passport_art_enterprise.json`).
+1. **Verify packs offline** — `verify_all.sh` runs `pact-verifier auditor-pack-verify` on packs under `design_partner_bundle/demo/h5-golden/` (no network).
+2. **Evidence Viewer** — Does **not** ship embedded demo zips. In the Demos tab: use **Copy path** for the canonical folder `design_partner_bundle/demo/h5-golden/`, run **Generate demos** (`bash design_partner_bundle/setup_demo.sh`), then open or drag-drop packs from that folder.
+3. **Two canonical pilots** — Open packs from `design_partner_bundle/demo/h5-golden/` (or `design_partner_bundle/fixtures/` if present). Then **Load Passport Snapshot** → choose from `design_partner_bundle/fixtures/snapshots/` (e.g. `passport_api_enterprise.json`, `passport_art_enterprise.json`).
 4. **Revocation demo (offline)** — Load API pack, then load `passport_api_revoked.json`. See global banner, ⚠ on party with revoked anchor, and Party modal "Revoked" + reason. Evidence stays valid; trust degraded.
 
 **Demo script:** [walkthrough/WALKTHROUGH.md](walkthrough/WALKTHROUGH.md) — step-by-step (API first, then Art, then revoked).
@@ -39,17 +39,19 @@ Then:
 | `PROVIDER_FAILURES.md` | Canonical failure scenarios (PACT-420, PACT-421) |
 | `PACT_COMPLIANCE_CHECKLIST.md` | Institutional compliance checklist (8 criteria) |
 
-### Auditor Packs
+### Demo packs (single source of truth)
 
-Pre-generated, verifiable evidence bundles in `packs/`:
+**Canonical demo packs live only under `design_partner_bundle/demo/h5-golden/**`** (e.g. `success/auditor_pack_success.zip`, `policy_abort/auditor_pack_101.zip`). Generate them with `bash design_partner_bundle/setup_demo.sh` from repo root.
 
-| Pack | Fixture | Outcome | Description |
-|------|---------|---------|-------------|
-| `auditor_pack_success.zip` | SUCCESS-001 | COMPLETED | Successful transaction |
-| `auditor_pack_101.zip` | PACT-101 | ABORTED_POLICY | Policy violation |
-| `auditor_pack_420.zip` | PACT-420 | FAILED_PROVIDER_UNREACHABLE | Provider unreachable |
-| `auditor_pack_api_success.zip` | API-001 | COMPLETED | Autonomous API procurement (enterprise identity demo) |
-| `auditor_pack_art_success.zip` | ART-001 | COMPLETED | Art acquisition (credentialed experts demo) |
+- **Do not** commit or copy packs into `apps/evidence-viewer/public` or `apps/evidence-viewer/dist`.
+- **CI** must not depend on embedded demo zips in the viewer. Run `setup_demo.sh` or use packs from `demo/h5-golden/` when needed.
+
+| Pack | Scenario | Description |
+|------|----------|-------------|
+| `auditor_pack_success.zip` | success/ | Successful transaction |
+| `auditor_pack_101.zip` | policy_abort/ | Policy violation (PACT-101) |
+| `auditor_pack_timeout.zip` | timeout/ | Settlement/timeout failure |
+| `auditor_pack_*.zip` | tamper/, tier3/ | Tamper demo, tier3 SLA |
 
 ### H5 Golden Demo
 
@@ -59,7 +61,10 @@ Interactive demonstration suite in `demo/h5-golden/`:
 |----------|-------------|
 | `success/` | Successful transaction (Scenario A) |
 | `policy_abort/` | Policy violation abort (Scenario B - PACT-101) |
+| `timeout/` | Settlement/timeout failure (PACT-404) |
 | `tamper/` | Tamper detection demonstration (Scenario C) |
+
+Demo packs for success, policy_abort, and timeout include **Prophet** (`derived/prophet_snapshot_v1.json`). Prophet is constitutional and deterministic, derived from the same evidence; the verifier checks schema, version compatibility, and optional snapshot hash.
 
 Each scenario includes:
 - `run.sh` - Executable scenario script
@@ -101,7 +106,7 @@ pnpm install
 pnpm --filter @pact/evidence-viewer dev
 ```
 
-`verify_all.sh` builds the verifier, verifies all packs in `packs/` and `demo/h5-golden/*/`, runs **sync_viewer_packs.sh** (so the viewer demo dropdown uses canonical packs), runs **Boxer** recompute smoke checks (passport snapshot = trust signals; see [docs/BOXER.md](../docs/BOXER.md)), and exits non-zero on failure. Then start the viewer and open the URL Vite prints.
+`verify_all.sh` builds the verifier, verifies all packs in `demo/h5-golden/*/` (and any in `packs/` if present), runs **Boxer** recompute smoke checks when art/API packs exist (passport snapshot = trust signals; see [docs/BOXER.md](../docs/BOXER.md)), and exits non-zero on failure. Then start the viewer and open the URL Vite prints. The viewer does not load from `public/packs`; use the Demos tab **Copy path** and open packs from `design_partner_bundle/demo/h5-golden/`.
 
 **Important:** Run viewer dev from the **same repo root** where you ran `verify_all.sh`. See [docs/WORKFLOW_CONVENTIONS.md](../docs/WORKFLOW_CONVENTIONS.md).
 
@@ -148,11 +153,11 @@ Verifying demo packs...
 
 When run from a repo checkout, the script prefers the repo-built verifier so tier/Merkle support matches the packs. See [docs/gc/TIERED_VERIFICATION_NOTE.md](../docs/gc/TIERED_VERIFICATION_NOTE.md) for prevention vs evidence vs tier.
 
-### Canonical packs and viewer sync
+### Canonical packs (single source of truth)
 
-- **Canonical source:** `design_partner_bundle/packs/` (and `demo/h5-golden/tamper/` for the tamper pack).
-- **Viewer loads only from:** `apps/evidence-viewer/public/packs/*.zip`. The dropdown does not read from the bundle directly.
-- **Sync:** `design_partner_bundle/scripts/sync_viewer_packs.sh` copies all canonical packs into `public/packs/`. `verify_all.sh` runs this automatically so the viewer always has current packs.
+- **Canonical source only:** `design_partner_bundle/demo/h5-golden/**` (e.g. `success/auditor_pack_success.zip`, `policy_abort/auditor_pack_101.zip`, `tamper/auditor_pack_semantic_tampered.zip`). Do not copy packs into `design_partner_bundle/packs` or `apps/evidence-viewer/public/packs`.
+- **Viewer:** Does not ship or load from `public/packs`. In the Demos tab use **Copy path** for the canonical folder and open or drag-drop packs from there.
+- **Regenerating packs:** Run `setup_demo.sh` or each scenario’s `run.sh` under `demo/h5-golden/`. Do not commit packs into viewer `public` or `dist`. CI must not depend on embedded demo zips.
 
 ### Precomputed snapshots (offline)
 

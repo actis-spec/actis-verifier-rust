@@ -6,10 +6,19 @@ dist/
 coverage/
 
 # Local artifacts
+.demo-output/
 .pact/
 .env
 .env.registry
 demo/h5-golden/**/auditor_pack_*.zip
+# Single source of truth for demo packs is design_partner_bundle/demo/h5-golden; do not commit copies
+design_partner_bundle/packs/
+design_partner_bundle/packs/**/*.zip
+design_partner_bundle/demo/h5-golden/**/*.zip
+apps/evidence-viewer/public/packs/
+apps/evidence-viewer/public/packs/*.zip
+apps/evidence-viewer/public/demo-packs/*.zip
+apps/evidence-viewer/dist/packs/
 demo/h5-golden/**/*_MESSAGE.txt
 demo/h5-golden/tamper/.tamper_workdir/
 packages/demo/.pact/

@@ -93,10 +93,26 @@ for ZIP_FILE in "$PACKS_DIR"/*.zip; do
   OK=$(echo "$VERIFY_OUTPUT" | jq -r '.ok' 2>/dev/null || echo "false")
   CHECKSUMS_OK=$(echo "$VERIFY_OUTPUT" | jq -r '.checksums_ok' 2>/dev/null || echo "false")
   RECOMPUTE_OK=$(echo "$VERIFY_OUTPUT" | jq -r '.recompute_ok' 2>/dev/null || echo "false")
-  
+  PROPHET_PRESENT=$(echo "$VERIFY_OUTPUT" | jq -r '.prophet_present' 2>/dev/null || echo "false")
+  PROPHET_SCHEMA_OK=$(echo "$VERIFY_OUTPUT" | jq -r '.prophet_schema_ok' 2>/dev/null || echo "null")
+  PROPHET_HASH_OK=$(echo "$VERIFY_OUTPUT" | jq -r '.prophet_hash_ok' 2>/dev/null || echo "null")
+
   if [ "$OK" = "true" ] && [ "$CHECKSUMS_OK" = "true" ] && [ "$RECOMPUTE_OK" = "true" ]; then
-    echo "    ✓ PASS: ok=$OK, checksums_ok=$CHECKSUMS_OK, recompute_ok=$RECOMPUTE_OK"
-    PASSED=$((PASSED + 1))
+    if [ "$PROPHET_PRESENT" = "true" ]; then
+      if [ "$PROPHET_SCHEMA_OK" != "true" ]; then
+        echo "    ❌ FAIL: Prophet schema_ok=$PROPHET_SCHEMA_OK (expected true when Prophet present)"
+        FAILED=$((FAILED + 1))
+      elif [ "$PROPHET_HASH_OK" = "false" ]; then
+        echo "    ❌ FAIL: Prophet hash_ok=false (expected true for valid pack)"
+        FAILED=$((FAILED + 1))
+      else
+        echo "    ✓ PASS: ok=$OK, checksums_ok=$CHECKSUMS_OK, recompute_ok=$RECOMPUTE_OK; Prophet ok"
+        PASSED=$((PASSED + 1))
+      fi
+    else
+      echo "    ✓ PASS: ok=$OK, checksums_ok=$CHECKSUMS_OK, recompute_ok=$RECOMPUTE_OK"
+      PASSED=$((PASSED + 1))
+    fi
   else
     echo "    ❌ FAIL: ok=$OK, checksums_ok=$CHECKSUMS_OK, recompute_ok=$RECOMPUTE_OK"
     echo "    JSON output: $VERIFY_OUTPUT"
@@ -111,7 +127,7 @@ if [ -d "$DEMO_DIR" ]; then
   echo "Verifying demo packs..."
   echo ""
   
-  for SCENARIO_DIR in "$DEMO_DIR"/success "$DEMO_DIR"/policy_abort "$DEMO_DIR"/tamper "$DEMO_DIR"/tier3; do
+  for SCENARIO_DIR in "$DEMO_DIR"/success "$DEMO_DIR"/policy_abort "$DEMO_DIR"/timeout "$DEMO_DIR"/tamper "$DEMO_DIR"/tier3; do
     if [ ! -d "$SCENARIO_DIR" ]; then
       continue
     fi
@@ -134,20 +150,42 @@ if [ -d "$DEMO_DIR" ]; then
       OK=$(echo "$VERIFY_OUTPUT" | jq -r '.ok' 2>/dev/null || echo "false")
       CHECKSUMS_OK=$(echo "$VERIFY_OUTPUT" | jq -r '.checksums_ok' 2>/dev/null || echo "false")
       RECOMPUTE_OK=$(echo "$VERIFY_OUTPUT" | jq -r '.recompute_ok' 2>/dev/null || echo "false")
+      PROPHET_PRESENT=$(echo "$VERIFY_OUTPUT" | jq -r '.prophet_present' 2>/dev/null || echo "false")
+      PROPHET_SCHEMA_OK=$(echo "$VERIFY_OUTPUT" | jq -r '.prophet_schema_ok' 2>/dev/null || echo "null")
+      PROPHET_HASH_OK=$(echo "$VERIFY_OUTPUT" | jq -r '.prophet_hash_ok' 2>/dev/null || echo "null")
       
-      # For tamper scenario, ok=false is expected (tamper detected)
+      # For tamper scenario, ok=false is expected (tamper detected; Prophet hash mismatch when hash included)
       if [ "$SCENARIO_NAME" = "tamper" ]; then
         if [ "$OK" = "false" ] && [ "$RECOMPUTE_OK" = "false" ]; then
-          echo "    ✓ PASS (expected): ok=$OK, checksums_ok=$CHECKSUMS_OK, recompute_ok=$RECOMPUTE_OK (tamper correctly detected)"
+          MSG="ok=$OK, checksums_ok=$CHECKSUMS_OK, recompute_ok=$RECOMPUTE_OK (tamper correctly detected)"
+          if [ "$PROPHET_HASH_OK" = "false" ]; then
+            MSG="$MSG; Prophet hash mismatch detected"
+          fi
+          echo "    ✓ PASS (expected): $MSG"
           PASSED=$((PASSED + 1))
         else
           echo "    ❌ FAIL (unexpected): ok=$OK, checksums_ok=$CHECKSUMS_OK, recompute_ok=$RECOMPUTE_OK (tamper should have been detected)"
           FAILED=$((FAILED + 1))
         fi
       else
+        # Success, policy_abort, timeout, tier3: must pass and (when Prophet present) schema/hash ok
         if [ "$OK" = "true" ] && [ "$CHECKSUMS_OK" = "true" ] && [ "$RECOMPUTE_OK" = "true" ]; then
-          echo "    ✓ PASS: ok=$OK, checksums_ok=$CHECKSUMS_OK, recompute_ok=$RECOMPUTE_OK"
-          PASSED=$((PASSED + 1))
+          MSG="ok=$OK, checksums_ok=$CHECKSUMS_OK, recompute_ok=$RECOMPUTE_OK"
+          if [ "$PROPHET_PRESENT" = "true" ]; then
+            if [ "$PROPHET_SCHEMA_OK" != "true" ]; then
+              echo "    ❌ FAIL: $MSG; Prophet schema_ok=$PROPHET_SCHEMA_OK (expected true when Prophet present)"
+              FAILED=$((FAILED + 1))
+            elif [ "$PROPHET_HASH_OK" = "false" ]; then
+              echo "    ❌ FAIL: $MSG; Prophet hash_ok=false (expected true for valid pack)"
+              FAILED=$((FAILED + 1))
+            else
+              echo "    ✓ PASS: $MSG; Prophet present, schema ok, hash ok"
+              PASSED=$((PASSED + 1))
+            fi
+          else
+            echo "    ✓ PASS: $MSG"
+            PASSED=$((PASSED + 1))
+          fi
         else
           echo "    ❌ FAIL: ok=$OK, checksums_ok=$CHECKSUMS_OK, recompute_ok=$RECOMPUTE_OK"
           echo "    JSON output: $VERIFY_OUTPUT"
@@ -156,13 +194,6 @@ if [ -d "$DEMO_DIR" ]; then
       fi
     done
   done
-fi
-
-# Sync canonical packs into viewer so demo dropdown loads from public/packs only
-if [ -f "$SCRIPT_DIR/scripts/sync_viewer_packs.sh" ]; then
-  echo ""
-  echo "Syncing viewer packs (canonical -> apps/evidence-viewer/public/packs)..."
-  REPO_ROOT="$REPO_ROOT" bash "$SCRIPT_DIR/scripts/sync_viewer_packs.sh"
 fi
 
 # Boxer recompute: art pack + anchors -> snapshot with anchor badges

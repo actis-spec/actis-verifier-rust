@@ -113,7 +113,7 @@ describe('getIntegritySummary', () => {
     expect(s.recompute).toBe('FAIL');
   });
 
-  it('returns INVALID when hash chain or signatures fail (never VERIFIED)', () => {
+  it('returns TAMPERED when hash chain or signatures fail (never VERIFIED)', () => {
     const pack = minimalPack({
       gcView: gcView({ integrity: { hash_chain: 'INVALID', signatures_verified: { verified: 1, total: 1 }, final_hash_validation: 'MATCH' } }),
       packVerifyResult: { recompute_ok: true, checksums_ok: true },
@@ -126,7 +126,7 @@ describe('getIntegritySummary', () => {
       } as IntegrityResult,
     });
     const s = getIntegritySummary(pack);
-    expect(s.status).toBe('INVALID');
+    expect(s.status).toBe('TAMPERED');
     expect(s.hashChain).toBe('INVALID');
   });
 });
@@ -146,26 +146,26 @@ describe('outcomeBadgeFromCode', () => {
 
 describe('deriveSummaryBadges', () => {
   it('gates outcome by integrity: UNAVAILABLE when TAMPERED or INVALID', () => {
+    const packRecomputeOnly = minimalPack({
+      gcView: gcView({ executive_summary: { status: 'COMPLETED', what_happened: '', money_moved: true, final_outcome: 'COMPLETED', settlement_attempted: true }, integrity: { hash_chain: 'VALID', signatures_verified: { verified: 2, total: 2 }, final_hash_validation: 'MATCH' } }),
+      packVerifyResult: { recompute_ok: false, checksums_ok: true },
+      integrityResult: { status: 'TAMPERED', checksums: { status: 'VALID', checkedCount: 1, totalCount: 1, failures: [] }, hashChain: { status: 'VALID' }, signatures: { status: 'VALID', verifiedCount: 2, totalCount: 2, failures: [] }, warnings: [] } as IntegrityResult,
+    });
+    const badgesInvalid = deriveSummaryBadges(packRecomputeOnly);
+    expect(badgesInvalid.integrityVerdict).toBe('INVALID');
+    expect(badgesInvalid.outcomeBadge).toBe('CLAIMED');
+    expect(badgesInvalid.showWarningBanner).toBe(true);
+
     const packTampered = minimalPack({
-      gcView: gcView({ executive_summary: { status: 'COMPLETED', what_happened: '', money_moved: true, final_outcome: 'COMPLETED', settlement_attempted: true } }),
-      packVerifyResult: { recompute_ok: false },
-      integrityResult: { status: 'TAMPERED', checksums: { status: 'INVALID', checkedCount: 0, totalCount: 1, failures: [] }, hashChain: { status: 'VALID' }, signatures: { status: 'VALID', verifiedCount: 1, totalCount: 1, failures: [] }, warnings: [] } as IntegrityResult,
+      gcView: gcView({ executive_summary: { status: 'COMPLETED', what_happened: '', money_moved: true, final_outcome: 'COMPLETED', settlement_attempted: true }, integrity: { hash_chain: 'INVALID', signatures_verified: { verified: 1, total: 1 }, final_hash_validation: 'MATCH' } }),
+      packVerifyResult: { recompute_ok: true, checksums_ok: true },
+      integrityResult: { status: 'VALID', checksums: { status: 'VALID', checkedCount: 1, totalCount: 1, failures: [] }, hashChain: { status: 'INVALID' }, signatures: { status: 'VALID', verifiedCount: 1, totalCount: 1, failures: [] }, warnings: [] } as IntegrityResult,
     });
     const badgesT = deriveSummaryBadges(packTampered);
     expect(badgesT.integrityVerdict).toBe('TAMPERED');
     expect(badgesT.outcomeBadge).toBe('CLAIMED');
     expect(badgesT.outcomeTooltip).toContain('altered');
     expect(badgesT.showWarningBanner).toBe(true);
-
-    const packInvalid = minimalPack({
-      gcView: gcView({ executive_summary: { status: 'COMPLETED', what_happened: '', money_moved: true, final_outcome: 'COMPLETED', settlement_attempted: true }, integrity: { hash_chain: 'INVALID', signatures_verified: { verified: 0, total: 1 }, final_hash_validation: 'MATCH' } }),
-      packVerifyResult: { recompute_ok: true },
-      integrityResult: { status: 'VALID', checksums: { status: 'VALID', checkedCount: 1, totalCount: 1, failures: [] }, hashChain: { status: 'INVALID' }, signatures: { status: 'VALID', verifiedCount: 0, totalCount: 1, failures: [] }, warnings: [] } as IntegrityResult,
-    });
-    const badgesI = deriveSummaryBadges(packInvalid);
-    expect(badgesI.integrityVerdict).toBe('INVALID');
-    expect(badgesI.outcomeBadge).toBe('CLAIMED');
-    expect(badgesI.showWarningBanner).toBe(true);
   });
 
   it('when VERIFIED, uses deriveOutcomeStatus: COMPLETED / ABORTED / FAILED / TIMEOUT / UNKNOWN', () => {

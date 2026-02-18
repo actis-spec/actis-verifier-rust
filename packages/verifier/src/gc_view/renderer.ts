@@ -11,7 +11,10 @@ import type { Sha256Async } from "../util/replay.js";
 import { replayTranscriptV4 } from "../util/replay.js";
 import { resolveBlameV1 } from "../dbl/blame_resolver_v1.js";
 import { stableCanonicalize } from "../util/canonical_pure.js";
+import { getTranscriptHashCanonical } from "../util/transcript_hash.js";
 import { isAcceptedConstitutionHash } from "../util/constitution_hashes.js";
+import { buildProphetBlockForGcView } from "../prophet_summary.js";
+import type { ProphetSnapshotV1 } from "@pact/prophet";
 
 /** Human-readable description from FailureEvent (type has no message; use code/stage). */
 function failureEventDescription(f?: FailureEvent): string {
@@ -205,6 +208,15 @@ export interface GCView {
     transcript_path?: string;
     bundle_path?: string;
     tool_versions: { verifier: string; passport: "passport/1.0" };
+  };
+  /** Present only when derived/prophet_snapshot_v1.json exists in pack; minimal Prophet surfacing. */
+  prophet?: {
+    present: true;
+    prophet_spec_version: string;
+    context_count: number;
+    max_level_available: number;
+    backoff_usage_summary: Record<string, number>;
+    drift_warning_present: boolean;
   };
 }
 
@@ -951,6 +963,8 @@ export async function renderGCView(
     constitutionContent?: string;
     /** When provided, passed to replay and used for hashing (no Node crypto). */
     sha256Async?: Sha256Async;
+    /** When derived/prophet_snapshot_v1.json exists (e.g. in pack), add minimal prophet section. */
+    prophetSnapshot?: ProphetSnapshotV1 | null;
   } = {}
 ): Promise<GCView> {
   const replayOptions = options.sha256Async ? { sha256Async: options.sha256Async } : undefined;
@@ -1107,6 +1121,9 @@ export async function renderGCView(
         passport: "passport/1.0",
       },
     },
+    ...(options.prophetSnapshot
+      ? { prophet: buildProphetBlockForGcView(options.prophetSnapshot) }
+      : {}),
   };
   
   return gcView;

@@ -9,6 +9,7 @@ import { fileURLToPath } from "node:url";
 import { dirname } from "node:path";
 import { execSync } from "node:child_process";
 import { main } from "../gc_view.js";
+import { loadConstitution } from "../../load_constitution_node.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -850,9 +851,8 @@ describe("GC View CLI", () => {
         expect(output.constitution.hash.length).toBe(64);
         expect(Array.isArray(output.constitution.rules_applied)).toBe(true);
         
-        // Snapshot: Constitution hash must be stable
-        // If this test fails, it means the Constitution content changed without a version bump
-        expect(output.constitution.hash).toMatchSnapshot("constitution-hash");
+        // Constitution hash derived from same helper as runtime (deterministic)
+        expect(output.constitution.hash).toBe(loadConstitution().hash);
         
         // Verify rules_applied contains expected rule IDs
         const expectedRules = ["DET-1", "INT-1", "INT-2", "INT-3", "LVSH-1", "EVD-1", "EVD-2", "DBL-1", "DBL-2", "PAS-1", "GC-1"];

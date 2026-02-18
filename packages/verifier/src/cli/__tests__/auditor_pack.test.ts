@@ -248,6 +248,73 @@ describe("Auditor Pack CLI", () => {
     });
   });
 
+  describe("Prophet surfacing in derived summaries", () => {
+    const transcriptPath = join(repoRoot, "fixtures/success/SUCCESS-001-simple.json");
+
+    it("pack without Prophet: gc_view and insurer_summary have no prophet block", async () => {
+      const outPath = join(tempDir, "no-prophet.zip");
+      runCLI(["--transcript", transcriptPath, "--out", outPath]);
+
+      const zipBuffer = readFileSync(outPath);
+      const zip = await JSZip.loadAsync(zipBuffer);
+
+      const gcViewContent = await zip.file("derived/gc_view.json")?.async("string");
+      const gcView = JSON.parse(gcViewContent!);
+      expect(gcView.prophet).toBeUndefined();
+
+      const insurerContent = await zip.file("derived/insurer_summary.json")?.async("string");
+      const insurer = JSON.parse(insurerContent!);
+      expect(insurer.prophet).toBeUndefined();
+    });
+
+    it("pack with --include-prophet: gc_view and insurer_summary include prophet block", async () => {
+      const outPath = join(tempDir, "with-prophet.zip");
+      runCLI(["--transcript", transcriptPath, "--out", outPath, "--include-prophet"]);
+
+      const zipBuffer = readFileSync(outPath);
+      const zip = await JSZip.loadAsync(zipBuffer);
+
+      expect(zip.file("derived/prophet_snapshot_v1.json")).not.toBeNull();
+      expect(zip.file("derived/prophet_readme.txt")).not.toBeNull();
+      const prophetReadme = await zip.file("derived/prophet_readme.txt")?.async("string");
+      expect(prophetReadme).toContain("actuarial");
+      expect(prophetReadme).toContain("derived/prophet_snapshot_v1.json");
+      expect(prophetReadme).toContain("Appendix P");
+      const manifestContent = await zip.file("manifest.json")?.async("string");
+      const manifest = JSON.parse(manifestContent!);
+      expect(manifest.included_artifacts).toContain("derived/prophet_readme.txt");
+      const checksumsContent = await zip.file("checksums.sha256")?.async("string");
+      expect(checksumsContent).toMatch(/[a-f0-9]{64}\s+derived\/prophet_readme\.txt/);
+
+      const gcViewContent = await zip.file("derived/gc_view.json")?.async("string");
+      const gcView = JSON.parse(gcViewContent!);
+      expect(gcView.prophet).toBeDefined();
+      expect(gcView.prophet.present).toBe(true);
+      expect(typeof gcView.prophet.prophet_spec_version).toBe("string");
+      expect(gcView.prophet.prophet_spec_version).toBe("prophet_v1");
+      expect(typeof gcView.prophet.context_count).toBe("number");
+      expect(typeof gcView.prophet.max_level_available).toBe("number");
+      expect(gcView.prophet.backoff_usage_summary).toBeDefined();
+      expect(typeof gcView.prophet.drift_warning_present).toBe("boolean");
+
+      const insurerContent = await zip.file("derived/insurer_summary.json")?.async("string");
+      const insurer = JSON.parse(insurerContent!);
+      expect(insurer.prophet).toBeDefined();
+      expect(insurer.prophet.present).toBe(true);
+      expect(insurer.prophet.estimate_method).toBe("value_tier_weighted_average");
+      expect(typeof insurer.prophet.prophet_spec_version).toBe("string");
+      expect(typeof insurer.prophet.context_count).toBe("number");
+      expect(typeof insurer.prophet.max_level_available).toBe("number");
+      expect(typeof insurer.prophet.drift_warning_present).toBe("boolean");
+      expect(typeof insurer.prophet.overall_success_rate_estimate).toBe("number");
+      expect(typeof insurer.prophet.overall_confidence_estimate).toBe("number");
+      // Deterministic 6-decimal rounding: value should equal roundTo6(value)
+      const round6 = (x: number) => Math.round(x * 1e6) / 1e6;
+      expect(insurer.prophet.overall_success_rate_estimate).toBe(round6(insurer.prophet.overall_success_rate_estimate));
+      expect(insurer.prophet.overall_confidence_estimate).toBe(round6(insurer.prophet.overall_confidence_estimate));
+    });
+  });
+
   describe("Error handling", () => {
     it("should fail if transcript file not found", () => {
       const outPath = join(tempDir, "test.zip");

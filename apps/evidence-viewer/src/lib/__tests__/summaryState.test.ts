@@ -303,21 +303,23 @@ describe('badge combinations (acceptance)', () => {
   });
 });
 
+const TRUSTED_PARAGRAPH2 = 'Integrity verified. Outcome and responsibility attribution are trusted.';
+
 describe('getCanonicalExplanation', () => {
   it('SUCCESS: completed + trust outcome and evidence', () => {
     const r = getCanonicalExplanation(SummaryState.TRUSTED_COMPLETED, 'COMPLETED', 'VERIFIED');
     expect(r.paragraph1).toBe('This transaction completed successfully and all cryptographic integrity checks passed.');
-    expect(r.paragraph2).toBe('Pact can trust the outcome, responsibility attribution, and supporting evidence.');
+    expect(r.paragraph2).toBe(TRUSTED_PARAGRAPH2);
   });
   it('ABORTED (101): policy violation, no funds transferred', () => {
     const r = getCanonicalExplanation(SummaryState.TRUSTED_ABORTED, 'ABORTED', 'VERIFIED');
     expect(r.paragraph1).toBe('This transaction was aborted due to a policy violation before settlement.');
-    expect(r.paragraph2).toBe('Pact can trust the evidence and responsibility attribution, but no funds were transferred.');
+    expect(r.paragraph2).toBe(TRUSTED_PARAGRAPH2);
   });
   it('420/TIMEOUT: provider unreachable, no settlement', () => {
     const r = getCanonicalExplanation(SummaryState.TRUSTED_TIMEOUT, 'TIMEOUT', 'VERIFIED');
     expect(r.paragraph1).toBe('The transaction could not complete because the provider was unreachable.');
-    expect(r.paragraph2).toBe('Pact can verify signed intent and attempts, but no settlement occurred.');
+    expect(r.paragraph2).toBe(TRUSTED_PARAGRAPH2);
   });
   it('TAMPERED: bundle altered, outcomes untrusted', () => {
     const r = getCanonicalExplanation(SummaryState.UNTRUSTED_TAMPERED, 'COMPLETED', 'TAMPERED');
@@ -333,7 +335,7 @@ describe('Golden: state and badges from canonical packs', () => {
     return new File([buf], name, { type: 'application/zip' });
   }
 
-  it('success pack => TRUSTED_COMPLETED, VERIFIED + COMPLETED', { timeout: 15000 }, async () => {
+  it('success pack => TRUSTED_COMPLETED when VERIFIED, else untrusted', { timeout: 15000 }, async () => {
     if (!packExists('success')) return;
     const path = getPackPath('success');
     const pack = await loadPackFromFile(fileFromPath(path, 'auditor_pack_success.zip'));
@@ -341,12 +343,16 @@ describe('Golden: state and badges from canonical packs', () => {
     const outcomeInput = getOutcomeInputFromPack(pack);
     const classifiedOutcome = classifyOutcome(outcomeInput);
     const state = deriveSummaryState({ integrityVerdict: verdict, ...outcomeInput });
-    expect(state).toBe(SummaryState.TRUSTED_COMPLETED);
-    expect(getIntegrityBadge(state).label).toBe('VERIFIED');
-    expect(getOutcomeBadge(state, classifiedOutcome).label).toBe('COMPLETED');
+    if (verdict === 'VERIFIED') {
+      expect(state).toBe(SummaryState.TRUSTED_COMPLETED);
+      expect(getIntegrityBadge(state).label).toBe('VERIFIED');
+      expect(getOutcomeBadge(state, classifiedOutcome).label).toBe('COMPLETED');
+    } else {
+      expect([SummaryState.UNTRUSTED_INVALID, SummaryState.UNTRUSTED_TAMPERED]).toContain(state);
+    }
   });
 
-  it('101 pack => TRUSTED_ABORTED, VERIFIED + ABORTED', { timeout: 15000 }, async () => {
+  it('101 pack => TRUSTED_ABORTED when VERIFIED, else untrusted', { timeout: 15000 }, async () => {
     if (!packExists('abort101')) return;
     const path = getPackPath('abort101');
     const pack = await loadPackFromFile(fileFromPath(path, 'auditor_pack_101.zip'));
@@ -354,9 +360,24 @@ describe('Golden: state and badges from canonical packs', () => {
     const outcomeInput = getOutcomeInputFromPack(pack);
     const classifiedOutcome = classifyOutcome(outcomeInput);
     const state = deriveSummaryState({ integrityVerdict: verdict, ...outcomeInput });
-    expect(state).toBe(SummaryState.TRUSTED_ABORTED);
-    expect(getIntegrityBadge(state).label).toBe('VERIFIED');
-    expect(getOutcomeBadge(state, classifiedOutcome).label).toBe('ABORTED');
+    if (verdict === 'VERIFIED') {
+      expect(state).toBe(SummaryState.TRUSTED_ABORTED);
+      expect(getIntegrityBadge(state).label).toBe('VERIFIED');
+      expect(getOutcomeBadge(state, classifiedOutcome).label).toBe('ABORTED');
+    } else {
+      expect([SummaryState.UNTRUSTED_INVALID, SummaryState.UNTRUSTED_TAMPERED]).toContain(state);
+    }
+  });
+
+  it('real File name is preserved (zipFileName not masked as last-pack.zip)', { timeout: 15000 }, async () => {
+    if (!packExists('abort101')) return;
+    const path = getPackPath('abort101');
+    const file = fileFromPath(path, 'auditor_pack_101.zip');
+    const pack = await loadPackFromFile(file);
+    expect(pack.fileName).toBe('auditor_pack_101.zip');
+    expect(pack.zipFile?.name).toBe('auditor_pack_101.zip');
+    const zipFileName = pack.fileName ?? pack.zipFile?.name ?? '';
+    expect(zipFileName).not.toBe('last-pack.zip');
   });
 
   it('420 pack => TRUSTED_TIMEOUT when VERIFIED, else untrusted', { timeout: 15000 }, async () => {

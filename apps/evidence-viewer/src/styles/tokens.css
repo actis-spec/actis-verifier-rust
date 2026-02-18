@@ -1,0 +1,64 @@
+/**
+ * Evidence Viewer design tokens – aligned with pactprotocol.com
+ * Single source for typography, colors, shadows, and spacing.
+ */
+
+:root {
+  /* Typography (match website) */
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
+
+  /* Background (navy gradient) */
+  --bg-0: #05070d;
+  --bg-1: #070B14;
+  --bg-2: #0B1020;
+
+  /* Card */
+  --card-bg: rgba(255, 255, 255, 0.04);
+  --border-subtle: rgba(255, 255, 255, 0.08);
+  --glow-blue: rgba(79, 163, 255, 0.08);
+  --radius-lg: 12px;
+  --shadow-card: 0 0 0 1px rgba(255, 255, 255, 0.03), 0 4px 24px rgba(0, 0, 0, 0.25);
+  --shadow-card-hover: 0 0 0 1px rgba(255, 255, 255, 0.05), 0 0 20px var(--glow-blue), 0 8px 32px rgba(0, 0, 0, 0.3);
+
+  /* Text */
+  --text-0: rgba(255, 255, 255, 0.92);
+  --text-1: rgba(255, 255, 255, 0.62);
+
+  /* Accent (blue) */
+  --accent-blue: #4FA3FF;
+  --accent-blue-hover: #2B7CFF;
+
+  /* Tab / nav (website style) */
+  --tab-inactive: var(--text-1);
+  --tab-active: var(--text-0);
+  --tab-active-dot: var(--accent-blue);
+
+  /* Buttons */
+  --button-primary-bg: var(--accent-blue);
+  --button-primary-hover: var(--accent-blue-hover);
+  --button-primary-border: transparent;
+  --button-primary-shadow: 0 2px 8px rgba(79, 163, 255, 0.25);
+  --button-secondary-bg: rgba(255, 255, 255, 0.06);
+  --button-secondary-border: var(--border-subtle);
+  --button-secondary-hover-bg: rgba(255, 255, 255, 0.08);
+  --button-secondary-hover-border: var(--accent-blue);
+
+  /* Legacy aliases (so existing App.css keeps working) */
+  --bg: var(--bg-1);
+  --panel: var(--card-bg);
+  --panel2: var(--button-secondary-bg);
+  --border: var(--border-subtle);
+  --text: var(--text-0);
+  --muted: var(--text-1);
+  --accent: var(--accent-blue);
+  --accent2: var(--accent-blue-hover);
+
+  /* Semantic */
+  --good: #33D17A;
+  --warn: #F2C94C;
+  --bad: #FF4D4D;
+  --bad-strong: #E03535;
+
+  /* Panel shadow (header/nav) */
+  --panel-shadow: 0 0 0 1px rgba(255, 255, 255, 0.02), 0 20px 60px rgba(0, 0, 0, 0.45);
+}

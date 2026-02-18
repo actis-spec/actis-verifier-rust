@@ -1,6 +1,6 @@
 import { useState, useCallback } from 'react';
 import type { GCView, AuditorPackData } from '../types';
-import { getBuyerPubkey, getProviderOfRecordPubkey, getRecordHash } from '../lib/summaryExtract';
+import { getBuyerPubkey, getProviderOfRecordPubkey, getRecordHash, getTranscriptId } from '../lib/summaryExtract';
 import { badgeToneToCssClass, getSubcheckStyle, getSignatureBadgeStyle } from '../lib/badgeSemantics';
 import PartyChip from './PartyChip';
 
@@ -72,124 +72,151 @@ export default function IntegrityPanel({ gcView, packFileName: _packFileName, me
   const sigClass = badgeToneToCssClass(getSignatureBadgeStyle(sigVerified, sigTotal));
   const checksumsClass = badgeToneToCssClass(getSubcheckStyle(checksumsStatus));
 
+  const recordHash = getRecordHash(packData);
+
+  const zipSha256 = packData.zipSha256 ?? '';
+  const constitutionHashRaw =
+    packData.manifest?.constitution_hash ?? packData.gcView?.constitution?.hash ?? '';
+  const transcriptId = getTranscriptId(packData);
+
   return (
     <div id="technical-verification" className="integrity-panel panel">
       <h3>Technical Verification</h3>
 
-      <h4 className="integrity-subheading">Hash Chain</h4>
-      <dl className="integrity-meta">
-        <dt>Status</dt>
-        <dd>
-          <span className={`badge ${hashChainClass}`}>
-            {hashChainStatus}
-          </span>
-        </dd>
-        {roundCount > 0 && (
-          <>
-            <dt>Rounds</dt>
-            <dd>{roundCount}/{roundCount} hash-linked</dd>
-          </>
-        )}
-        <dt>Algorithm</dt>
-        <dd>SHA-256</dd>
-        {hashChainDetails && (
-          <>
-            <dt>Details</dt>
-            <dd className="integrity-detail">{hashChainDetails}</dd>
-          </>
-        )}
-      </dl>
+      <div className="integrity-pack-identity">
+        <h4 className="integrity-subheading">Pack identity</h4>
+        <dl className="integrity-meta">
+          <dt>ZIP</dt>
+          <dd>
+            <CopyableId value={zipSha256 || '—'} length={12} />
+          </dd>
+          <dt>CONST</dt>
+          <dd>
+            <CopyableId value={constitutionHashRaw || '—'} length={12} />
+          </dd>
+          <dt>TRANSCRIPT</dt>
+          <dd>
+            <CopyableId value={transcriptId || '—'} length={12} />
+          </dd>
+        </dl>
+      </div>
 
-      <h4 className="integrity-subheading">Checksums</h4>
-      <dl className="integrity-meta">
-        <dt>Status</dt>
-        <dd>
-          <span className={`badge ${checksumsClass}`}>{checksumsStatus}</span>
-          {checksumFailures.length > 0 && (
-            <ul className="integrity-failures">
-              {checksumFailures.map((f, i) => (
-                <li key={i} className="status-bad">{f}</li>
-              ))}
-            </ul>
-          )}
-        </dd>
-      </dl>
-
-      <h4 className="integrity-subheading">Signatures</h4>
-      <dl className="integrity-meta">
-        <dt>Verified</dt>
-        <dd>
-          <span className={sigClass}>
-            {sigTotal > 0 ? `✓ ${sigVerified}/${sigTotal} (buyer, provider)` : '—'}
-          </span>
-        </dd>
-        {buyerPk && (
-          <>
-            <dt>Buyer ID</dt>
-            <dd>
-              {onOpenParty ? (
-                <PartyChip pubkey={buyerPk} onOpenParty={onOpenParty} truncateLen={16} />
-              ) : (
-                <CopyableId value={buyerPk} />
-              )}
-            </dd>
-          </>
-        )}
-        {providerPk && (
-          <>
-            <dt>Provider ID</dt>
-            <dd>
-              {onOpenParty ? (
-                <PartyChip pubkey={providerPk} onOpenParty={onOpenParty} truncateLen={16} />
-              ) : (
-                <CopyableId value={providerPk} />
-              )}
-            </dd>
-          </>
-        )}
-      </dl>
-
-      {recomputeOk != null && (
-        <>
-          <h4 className="integrity-subheading">Recompute Status</h4>
+      <div className="integrity-panel-columns">
+        <div className="integrity-panel-col">
+          <h4 className="integrity-subheading">Hash Chain</h4>
           <dl className="integrity-meta">
-            <dt>Result</dt>
+            <dt>Status</dt>
             <dd>
-              <span className={recomputeOk ? 'status-good' : 'status-bad'}>
-                {recomputeOk ? '✓ DETERMINISTIC' : 'Failed'}
+              <span className={`badge ${hashChainClass}`}>
+                {hashChainStatus}
               </span>
             </dd>
-            {recomputeOk && (
+            {roundCount > 0 && (
               <>
-                <dt>Replay</dt>
-                <dd className="integrity-detail">All rounds reproduce identical hashes</dd>
+                <dt>Rounds</dt>
+                <dd>{roundCount}/{roundCount} hash-linked</dd>
+              </>
+            )}
+            <dt>Algorithm</dt>
+            <dd>SHA-256</dd>
+            {hashChainDetails && (
+              <>
+                <dt>Details</dt>
+                <dd className="integrity-detail">{hashChainDetails}</dd>
               </>
             )}
           </dl>
-        </>
-      )}
 
-      {(() => {
-        const recordHash = getRecordHash(packData);
-        if (!recordHash) return null;
-        return (
-          <>
-            <h4 className="integrity-subheading">Record hash</h4>
-            <p className="integrity-record-hash">
-              <CopyableId value={recordHash} length={32} />
-            </p>
-          </>
-        );
-      })()}
-
-      {merkleDigest && (
-        <div className="merkle-digest">
-          <h4 className="integrity-subheading">Merkle</h4>
-          <p>
-            Root: <code>{merkleDigest.root?.slice(0, 16)}...</code>
-          </p>
+          <h4 className="integrity-subheading">Signatures</h4>
+          <dl className="integrity-meta">
+            <dt>Verified</dt>
+            <dd>
+              <span className={sigClass}>
+                {sigTotal > 0 ? `✓ ${sigVerified}/${sigTotal} (buyer, provider)` : '—'}
+              </span>
+            </dd>
+            {buyerPk && (
+              <>
+                <dt>Buyer ID</dt>
+                <dd>
+                  {onOpenParty ? (
+                    <PartyChip pubkey={buyerPk} onOpenParty={onOpenParty} truncateLen={16} />
+                  ) : (
+                    <CopyableId value={buyerPk} />
+                  )}
+                </dd>
+              </>
+            )}
+            {providerPk && (
+              <>
+                <dt>Provider ID</dt>
+                <dd>
+                  {onOpenParty ? (
+                    <PartyChip pubkey={providerPk} onOpenParty={onOpenParty} truncateLen={16} />
+                  ) : (
+                    <CopyableId value={providerPk} />
+                  )}
+                </dd>
+              </>
+            )}
+          </dl>
         </div>
-      )}
+
+        <div className="integrity-panel-col">
+          <h4 className="integrity-subheading">Checksums</h4>
+          <dl className="integrity-meta">
+            <dt>Status</dt>
+            <dd>
+              <span className={`badge ${checksumsClass}`}>{checksumsStatus}</span>
+              {checksumFailures.length > 0 && (
+                <ul className="integrity-failures">
+                  {checksumFailures.map((f, i) => (
+                    <li key={i} className="status-bad">{f}</li>
+                  ))}
+                </ul>
+              )}
+            </dd>
+          </dl>
+
+          {recomputeOk != null && (
+            <>
+              <h4 className="integrity-subheading">Recompute Status</h4>
+              <dl className="integrity-meta">
+                <dt>Result</dt>
+                <dd>
+                  <span className={recomputeOk ? 'status-good' : 'status-bad'}>
+                    {recomputeOk ? '✓ DETERMINISTIC' : 'Failed'}
+                  </span>
+                </dd>
+                {recomputeOk && (
+                  <>
+                    <dt>Replay</dt>
+                    <dd className="integrity-detail">All rounds reproduce identical hashes</dd>
+                  </>
+                )}
+              </dl>
+            </>
+          )}
+
+          {recordHash && (
+            <>
+              <h4 className="integrity-subheading">Record hash</h4>
+              <p className="integrity-record-hash">
+                <CopyableId value={recordHash} length={32} />
+              </p>
+            </>
+          )}
+
+          {merkleDigest && (
+            <div className="merkle-digest">
+              <h4 className="integrity-subheading">Merkle</h4>
+              <p>
+                Root: <code>{merkleDigest.root?.slice(0, 16)}...</code>
+              </p>
+            </div>
+          )}
+        </div>
+      </div>
     </div>
   );
 }

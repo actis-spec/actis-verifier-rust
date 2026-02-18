@@ -46,6 +46,7 @@
     "record:freeze": "FREEZE_RECORD=1 pnpm test -- run freeze_protection"
   },
   "dependencies": {
+    "@pact/prophet": "workspace:*",
     "bs58": "^5.0.0",
     "jszip": "^3.10.1",
     "tweetnacl": "^1.0.3"

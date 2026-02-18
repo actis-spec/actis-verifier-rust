@@ -1,8 +1,9 @@
 /**
  * One-command verification that the new integrity path is active.
  *
- * Prerequisites: Copy auditor packs into apps/evidence-viewer/public/packs/
- * (e.g. from design_partner_bundle/packs/) so the demo loader can serve them.
+ * Packs are read from canonical location only: design_partner_bundle/demo/h5-golden/
+ * (e.g. success/auditor_pack_success.zip, tamper/auditor_pack_semantic_tampered.zip).
+ * Run design_partner_bundle/setup_demo.sh first if packs are missing.
  *
  * Run: pnpm --filter @pact/evidence-viewer test -- src/lib/__tests__/loadPack.integrity.test.ts
  *
@@ -15,9 +16,9 @@ import { loadPackFromFile } from '../loadPack';
 import { existsSync, readFileSync } from 'fs';
 import { join } from 'path';
 
-const PUBLIC_PACKS = join(__dirname, '../../public/packs');
-const SUCCESS_ZIP = join(PUBLIC_PACKS, 'auditor_pack_success.zip');
-const CLAIM_MISMATCH_ZIP = join(PUBLIC_PACKS, 'auditor_pack_semantic_tampered.zip');
+const CANONICAL_DEMO = join(__dirname, '../../../../../design_partner_bundle/demo/h5-golden');
+const SUCCESS_ZIP = join(CANONICAL_DEMO, 'success', 'auditor_pack_success.zip');
+const CLAIM_MISMATCH_ZIP = join(CANONICAL_DEMO, 'tamper', 'auditor_pack_semantic_tampered.zip');
 
 const hasSuccessPack = existsSync(SUCCESS_ZIP);
 const hasClaimMismatchPack = existsSync(CLAIM_MISMATCH_ZIP);

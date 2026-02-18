@@ -29,6 +29,14 @@ import {
   type PassportState,
 } from "../util/passport_v1.js";
 import { generateInsurerSummary } from "../auditor_pack_verify_shared.js";
+import {
+  buildProphetSnapshotV1,
+  computeSnapshotHash,
+  extractNormalizedOutcomesFromTranscriptBundle,
+  prophetSnapshotV1ToJson,
+  type ProphetSnapshotV1,
+} from "@pact/prophet";
+import { buildProphetBlockForGcView } from "../prophet_summary.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -49,6 +57,7 @@ interface AuditorPackArgs {
   out?: string;
   includePassport?: boolean;
   includeContention?: boolean;
+  includeProphet?: boolean;
   transcriptsDir?: string;
 }
 
@@ -65,6 +74,8 @@ function parseArgs(): AuditorPackArgs {
       args.includePassport = true;
     } else if (arg === "--include-contention") {
       args.includeContention = true;
+    } else if (arg === "--include-prophet") {
+      args.includeProphet = true;
     } else if (arg === "--transcripts-dir" && i + 1 < process.argv.length) {
       args.transcriptsDir = process.argv[++i];
     }
@@ -81,6 +92,7 @@ function printUsage(): void {
   console.error("  --out <file.zip>         Output ZIP file path (required)");
   console.error("  --include-passport       Include passport snapshot (requires --transcripts-dir)");
   console.error("  --include-contention     Include contention report (requires --transcripts-dir)");
+  console.error("  --include-prophet        Include Prophet snapshot (derived/prophet_snapshot_v1.json)");
   console.error("  --transcripts-dir <dir>  Directory containing transcripts for passport/contention");
   console.error("");
   console.error("Examples:");
@@ -126,7 +138,12 @@ function loadConstitution(): { content: string; version: string; hash: string } 
   for (const p of paths) {
     if (existsSync(p)) {
       const content = readFileSync(p, "utf8");
-      const canonical = content.replace(/\r\n/g, "\n").replace(/[ \t]+$/gm, "");
+      const canonical = content
+        .replace(/\r\n/g, "\n")
+        .replace(/\r/g, "\n")
+        .split("\n")
+        .map((line) => line.replace(/\s+$/, ""))
+        .join("\n");
       const hash = sha256File(canonical);
       return { content: canonical, version: "constitution/1.0", hash };
     }
@@ -288,6 +305,75 @@ function generateContentionReport(
   };
 }
 
+/** Content for derived/prophet_readme.txt when --include-prophet is used. */
+const PROPHET_README_CONTENT = `Prophet – Actuarial Snapshot (Appendix P)
+=========================================
+
+What Prophet is
+---------------
+Prophet produces actuarial outcome distributions per context for an agent: posterior
+probabilities over SUCCESS, POLICY_ABORT, TIMEOUT, DISPUTE, COUNTERPARTY_FAULT.
+Contexts are dimension buckets (e.g. counterparty_class, settlement_mode, value_tier);
+each context has a backoff level (0 = global, 4 = full dimensions).
+
+What Prophet is NOT
+-------------------
+Prophet is not optimization, not ranking, and not subjective. It is a deterministic,
+frozen-formula summary of historical outcome rates under Constitution Appendix P.
+
+Where to find it
+----------------
+Snapshot: derived/prophet_snapshot_v1.json
+Summary surfacing: prophet section in derived/gc_view.json and derived/insurer_summary.json (when present).
+
+How the verifier checks it
+--------------------------
+When a pack includes Prophet, pact-verifier auditor-pack-verify checks: schema and
+prophet_spec_version; constitution_version; snapshot hash vs manifest; and a spot-check
+of probability_vector and sample_size_used for selected contexts (pack vs recompute).
+
+Backoff level
+-------------
+Level 4 = full context (most dimensions); level 0 = global (no dimensions). If sample
+count at a level is below the frozen minimum for that level, Prophet backs off to the
+next lower level. Level 0 is always allowed as fallback.
+
+Constants
+---------
+All formulas and constants (priors, value-tier weights, recency decay, etc.) are frozen
+under Constitution Appendix P; no runtime config.
+`;
+
+/**
+ * Generate prophet_snapshot_v1 for the first signer (by stable order). Deterministic.
+ * Uses @pact/prophet: extract records from bundle, build snapshot, canonical location derived/prophet_snapshot_v1.json.
+ */
+async function generateProphetSnapshotV1(
+  transcript: TranscriptV4,
+  transcriptHash: string,
+  judgment: Record<string, unknown>,
+  outcomeEvents: Record<string, unknown> | null,
+  constitutionVersion: string
+): Promise<{ snapshot: ProphetSnapshotV1; snapshotHash: string }> {
+  const signers = getTranscriptSigners(transcript).sort();
+  const subjectId = signers[0] ?? "";
+  const bundle = {
+    transcript,
+    judgment,
+    outcomeEvents: outcomeEvents ?? null,
+    manifest: { constitution_version: constitutionVersion },
+  };
+  const records = extractNormalizedOutcomesFromTranscriptBundle(bundle);
+  const snapshot = buildProphetSnapshotV1({
+    subject_id: subjectId,
+    records,
+    generated_from: [transcriptHash],
+    constitution_version: constitutionVersion,
+  });
+  const snapshotHash = await computeSnapshotHash(snapshot);
+  return { snapshot, snapshotHash };
+}
+
 /**
  * Generate README.txt content
  */
@@ -363,10 +449,9 @@ export async function main(): Promise<void> {
     // Load constitution
     const constitution = loadConstitution();
 
-    // Generate derived artifacts
+    // Generate derived artifacts (judgment first; outcome events and optional Prophet depend on status)
     const gcView = await renderGCView(transcript);
     const judgment = await resolveBlameV1(transcript);
-    const insurerSummary = await generateInsurerSummary(transcript, gcView, judgment);
 
     // Outcome events for art.acquisition or api.procurement COMPLETED
     let outcomeEvents: Record<string, unknown> | null = null;
@@ -374,27 +459,27 @@ export async function main(): Promise<void> {
       const lastTs = transcript.rounds[transcript.rounds.length - 1]?.timestamp_ms ?? 0;
       if (transcript.intent_type === "art.acquisition") {
         outcomeEvents = {
-          version: "outcome_events/1.0",
+          schema_version: "pact_outcome_events_pack/1.0",
           transcript_id: transcript.transcript_id,
           events: [
             {
-              type: "authenticity_confirmed",
-              subject: "ArtworkX",
-              at_ms: lastTs + 90_000,
+              event_type: "authenticity_confirmed",
+              timestamp_ms: lastTs + 90_000,
               ref: transcript.transcript_id,
+              subject: "ArtworkX",
             },
           ],
         };
       } else if (transcript.intent_type === "api.procurement") {
         outcomeEvents = {
-          version: "outcome_events/1.0",
+          schema_version: "pact_outcome_events_pack/1.0",
           transcript_id: transcript.transcript_id,
           events: [
             {
-              type: "delivery_verified",
-              subject: "api:weather:nyc",
-              at_ms: lastTs,
+              event_type: "delivery_verified",
+              timestamp_ms: lastTs,
               ref: transcript.transcript_id,
+              subject: "api:weather:nyc",
             },
           ],
         };
@@ -415,6 +500,31 @@ export async function main(): Promise<void> {
       contentionReport = generateContentionReport(transcript, allTranscripts);
     }
 
+    let prophetSnapshotV1: ProphetSnapshotV1 | null = null;
+    let prophetSnapshotHash: string | null = null;
+    if (args.includeProphet) {
+      const { snapshot, snapshotHash } = await generateProphetSnapshotV1(
+        transcript,
+        transcriptHash,
+        judgment,
+        outcomeEvents,
+        constitution.version
+      );
+      prophetSnapshotV1 = snapshot;
+      prophetSnapshotHash = snapshotHash;
+    }
+
+    // Add minimal Prophet section to gc_view and insurer_summary only when Prophet snapshot exists
+    if (prophetSnapshotV1 != null) {
+      (gcView as Record<string, unknown>).prophet = buildProphetBlockForGcView(prophetSnapshotV1);
+    }
+    const insurerSummary = await generateInsurerSummary(
+      transcript,
+      gcView,
+      judgment,
+      prophetSnapshotV1 ?? undefined
+    );
+
     // Build included artifacts list
     const includedArtifacts = [
       "constitution/CONSTITUTION_v1.md",
@@ -425,6 +535,10 @@ export async function main(): Promise<void> {
     ];
     if (passportSnapshot) includedArtifacts.push("derived/passport_snapshot.json");
     if (contentionReport) includedArtifacts.push("derived/contention_report.json");
+    if (prophetSnapshotV1) {
+      includedArtifacts.push("derived/prophet_snapshot_v1.json");
+      includedArtifacts.push("derived/prophet_readme.txt");
+    }
     if (outcomeEvents) includedArtifacts.push("derived/outcome_events.json");
     includedArtifacts.push("README.txt");
 
@@ -453,6 +567,7 @@ export async function main(): Promise<void> {
     };
     if (transcript.metadata?.audit_tier != null) manifest.audit_tier = (transcript.metadata.audit_tier as string) ?? "T1";
     if (transcript.metadata?.audit_sla != null) manifest.audit_sla = transcript.metadata.audit_sla;
+    if (prophetSnapshotHash != null) manifest.prophet_snapshot_hash = prophetSnapshotHash;
 
     // Create ZIP
     const zip = new JSZip();
@@ -473,6 +588,16 @@ export async function main(): Promise<void> {
     }
     if (contentionReport) {
       files.push({ path: "derived/contention_report.json", content: JSON.stringify(contentionReport, null, 2) });
+    }
+    if (prophetSnapshotV1) {
+      files.push({
+        path: "derived/prophet_snapshot_v1.json",
+        content: prophetSnapshotV1ToJson(prophetSnapshotV1),
+      });
+      files.push({
+        path: "derived/prophet_readme.txt",
+        content: PROPHET_README_CONTENT,
+      });
     }
     if (outcomeEvents) {
       files.push({ path: "derived/outcome_events.json", content: JSON.stringify(outcomeEvents, null, 2) });

@@ -57,7 +57,8 @@
     "evidence:bundle": "tsx packages/sdk/src/cli/evidence_bundle.ts",
     "evidence:verify": "tsx packages/verifier/src/cli/evidence_verify.ts",
     "evidence-viewer:dev": "pnpm --filter @pact/evidence-viewer dev",
-    "evidence-viewer:regen-packs": "pnpm verifier:build && ./scripts/regenerate-pack-gc-view.sh apps/evidence-viewer/public/packs/auditor_pack_101.zip apps/evidence-viewer/public/packs/auditor_pack_420.zip apps/evidence-viewer/public/packs/auditor_pack_success.zip",
+    "evidence-viewer:demo-packs": "bash ./bin/copy_demo_packs_to_viewer.sh",
+    "evidence-viewer:regen-packs": "pnpm verifier:build && ./scripts/regenerate-pack-gc-view.sh design_partner_bundle/demo/h5-golden/policy_abort/auditor_pack_101.zip design_partner_bundle/demo/h5-golden/timeout/auditor_pack_timeout.zip design_partner_bundle/demo/h5-golden/success/auditor_pack_success.zip",
     "pact:replay": "tsx packages/sdk/src/cli/replay.ts",
     "pact:explain": "tsx packages/sdk/src/cli/explain.ts",
     "doctor": "node scripts/doctor.mjs",
@@ -96,9 +97,17 @@
     "secret:scan": "node scripts/secret-scan.mjs",
     "release:gate": "node scripts/release-gate.mjs",
     "create:pact-provider": "pnpm -C packages/create-pact-provider build && node packages/create-pact-provider/dist/cli.js",
-    "scaffold:smoke": "node scripts/scaffold-smoke.mjs"
+    "scaffold:smoke": "node scripts/scaffold-smoke.mjs",
+    "db:up": "docker compose up -d",
+    "db:down": "docker compose down",
+    "dev:services": "concurrently -n billing,metering,passport-api \"pnpm --filter @pact/billing run dev\" \"pnpm --filter @pact/metering run dev\" \"pnpm --filter @pact/passport-api run dev\"",
+    "stripe:listen": "stripe listen --forward-to localhost:4001/v1/webhooks/stripe",
+    "scripts:smoke:monetization": "bash scripts/smoke-monetization.sh",
+    "lint:services": "pnpm --filter @pact/billing --filter @pact/metering --filter @pact/passport-api --filter @pact/prophet-api run build",
+    "test:services": "pnpm --filter @pact/authz run test"
   },
   "devDependencies": {
+    "concurrently": "^9.2.0",
     "@changesets/cli": "^2.29.8",
     "@types/node": "^20.10.6",
     "@typescript-eslint/eslint-plugin": "^6.14.0",

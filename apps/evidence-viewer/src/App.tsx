@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import FileUpload from './components/FileUpload';
-import DemoPackLoader from './components/DemoPackLoader';
+import DemoCards from './components/DemoCards';
 import ExecutionSummaryPanel from './components/ExecutionSummaryPanel';
 import RoundsTimeline from './components/RoundsTimeline';
 import OutcomePanel from './components/OutcomePanel';
@@ -8,6 +8,7 @@ import ExpertOpinionsPanel from './components/ExpertOpinionsPanel';
 import IntegrityPanel from './components/IntegrityPanel';
 import WarningsAndExceptionsPanel from './components/WarningsAndExceptionsPanel';
 import ResponsibilityPanel from './components/ResponsibilityPanel';
+import ProphetPanel from './components/ProphetPanel';
 import InsurancePanel from './components/InsurancePanel';
 import EvidenceFilesPanel from './components/EvidenceFilesPanel';
 import VerifyBlock from './components/VerifyBlock';
@@ -15,6 +16,7 @@ import ExportPDFButton from './components/ExportPDFButton';
 import ExportInsurerPDFButton from './components/ExportInsurerPDFButton';
 import ClaimsAndFollowUpSection from './components/ClaimsAndFollowUpSection';
 import SummaryPanel from './components/SummaryPanel';
+import RecentPacks, { getRecentPacks, addToRecentPacks, type RecentPackEntry } from './components/RecentPacks';
 import type { AttachmentEntry } from './components/AttachmentsDropZone';
 import PartyModal from './components/PartyModal';
 import { loadPackFromFile, PackLoadError } from './lib/loadPack';
@@ -26,6 +28,42 @@ import type { PassportSnapshotView } from './types';
 import './App.css';
 
 export const SNAPSHOT_LOADER_BUTTON_ID = 'snapshot-loader-btn';
+
+/** SessionStorage keys for last-loaded pack (for quick compare after refresh). Name stored so restored pack is not masked as "last-pack.zip". */
+const LAST_PACK_KEY = 'evidence-viewer-last-pack';
+const LAST_PACK_NAME_KEY = 'evidence-viewer-last-pack-name';
+const MAX_LAST_PACK_BYTES = 1024 * 1024; // 1MB (same as RecentPacks blob storage)
+
+/** LocalStorage key for landing tab (Upload vs Demos). Persisted so returning users keep their last tab. */
+const LANDING_TAB_KEY = 'evidence-viewer-landing-tab';
+type LandingTab = 'upload' | 'demos';
+
+function getInitialLandingTab(): LandingTab {
+  try {
+    const stored = localStorage.getItem(LANDING_TAB_KEY);
+    if (stored === 'upload' || stored === 'demos') return stored;
+  } catch {
+    /* ignore */
+  }
+  return 'upload';
+}
+
+function arrayBufferToBase64(buffer: ArrayBuffer): string {
+  const bytes = new Uint8Array(buffer);
+  let binary = '';
+  const chunk = 8192;
+  for (let i = 0; i < bytes.length; i += chunk) {
+    binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+  }
+  return btoa(binary);
+}
+
+function base64ToBlob(b64: string): Blob {
+  const binary = atob(b64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  return new Blob([bytes], { type: 'application/zip' });
+}
 
 const VIEWER_TABS = [
   { id: 'summary', label: 'Summary' },
@@ -41,6 +79,17 @@ function truncateFilename(name: string, len: number): string {
   return name.slice(0, 8) + '…' + name.slice(-Math.min(len - 9, 12));
 }
 
+/** Map demo zip filename to demo id (e.g. auditor_pack_success.zip -> success). */
+function demoZipNameToId(zipName: string): string {
+  const map: Record<string, string> = {
+    'auditor_pack_success.zip': 'success',
+    'auditor_pack_101.zip': '101',
+    'auditor_pack_timeout.zip': 'timeout',
+    'auditor_pack_semantic_tampered.zip': 'tamper',
+  };
+  return map[zipName] ?? zipName.replace(/\.zip$/, '');
+}
+
 function App() {
   const [packData, setPackData] = useState<AuditorPackData | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -52,7 +101,39 @@ function App() {
   const [globalPassportSnapshotFileName, setGlobalPassportSnapshotFileName] = useState<string | null>(null);
   const [snapshotLoadError, setSnapshotLoadError] = useState<string | null>(null);
   const [activeViewerTab, setActiveViewerTab] = useState<string>('summary');
+  const [recentPacks, setRecentPacks] = useState<RecentPackEntry[]>(() => getRecentPacks());
+  const [landingTab, setLandingTab] = useState<LandingTab>(getInitialLandingTab);
+  const [demoStale, setDemoStale] = useState(false);
+  const [lastLoadedDemoId, setLastLoadedDemoId] = useState<string | null>(null);
+  const [lastLoadedDemoFingerprint, setLastLoadedDemoFingerprint] = useState<{
+    zip: string;
+    constitution: string;
+    transcript: string;
+  } | null>(null);
   const snapshotFileInputRef = useRef<HTMLInputElement>(null);
+  const exportDropdownRef = useRef<HTMLDetailsElement>(null);
+  const [kebabOpen, setKebabOpen] = useState(false);
+  const kebabMenuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!kebabOpen) return;
+    const handle = (e: MouseEvent) => {
+      if (kebabMenuRef.current?.contains(e.target as Node)) return;
+      if ((e.target as Element)?.closest('.viewer-toolbar-kebab-wrap')) return;
+      setKebabOpen(false);
+    };
+    document.addEventListener('click', handle);
+    return () => document.removeEventListener('click', handle);
+  }, [kebabOpen]);
+
+  const setLandingTabPersisted = useCallback((tab: LandingTab) => {
+    setLandingTab(tab);
+    try {
+      localStorage.setItem(LANDING_TAB_KEY, tab);
+    } catch {
+      /* ignore */
+    }
+  }, []);
 
   const openParty = (pubkey: string) => {
     setPartyModalPubkey(pubkey);
@@ -87,22 +168,58 @@ function App() {
   }, []);
 
   const handleFileSelect = async (file: File, verifyPath?: string) => {
-    // When loading a demo, start from a fresh state (clear any existing pack first)
     if (verifyPath != null) {
       setPackData(null);
       setAttachments([]);
       setError(null);
+      setDemoStale(false);
     }
     setIsLoading(true);
     setError(null);
     try {
       const data = await loadPackFromFile(file);
-      // Demo packs: show packs/<file>.zip; dragged file: show filename
       setPackData(
         verifyPath != null
           ? { ...data, source: 'demo_public', demoPublicPath: verifyPath }
           : data
       );
+      if (verifyPath?.startsWith('demo-packs/')) {
+        const zipName = verifyPath.replace('demo-packs/', '');
+        setLastLoadedDemoId(demoZipNameToId(zipName));
+        const pv = data.packVerifyResult as { mismatches?: string[] } | undefined;
+        const mismatches = pv?.mismatches ?? [];
+        const hasConstitutionMismatch = mismatches.some((m) => /Constitution|manifest|Missing constitution|NON_STANDARD/i.test(m));
+        if (hasConstitutionMismatch) setDemoStale(true);
+        const zipPrefix = (data.zipSha256 ?? '').slice(0, 8) || '—';
+        const constitutionHash = data.manifest?.constitution_hash ?? data.gcView?.constitution?.hash ?? '';
+        const constitutionPrefix = constitutionHash.slice(0, 8) || '—';
+        const tid = data.manifest?.transcript_id ?? '';
+        const transcriptPrefix = tid.startsWith('transcript-') ? tid.slice(11, 19) : tid.slice(0, 8) || '—';
+        setLastLoadedDemoFingerprint({ zip: zipPrefix, constitution: constitutionPrefix, transcript: transcriptPrefix });
+      } else {
+        setLastLoadedDemoId(null);
+        setLastLoadedDemoFingerprint(null);
+      }
+      if (file.size <= MAX_LAST_PACK_BYTES) {
+        try {
+          const buf = await file.arrayBuffer();
+          const b64 = arrayBufferToBase64(buf);
+          sessionStorage.setItem(LAST_PACK_KEY, b64);
+          sessionStorage.setItem(LAST_PACK_NAME_KEY, file.name);
+          const next = addToRecentPacks(file.name, b64, getRecentPacks());
+          setRecentPacks(next);
+        } catch {
+          sessionStorage.removeItem(LAST_PACK_KEY);
+          sessionStorage.removeItem(LAST_PACK_NAME_KEY);
+          const next = addToRecentPacks(file.name, null, getRecentPacks());
+          setRecentPacks(next);
+        }
+      } else {
+        sessionStorage.removeItem(LAST_PACK_KEY);
+        sessionStorage.removeItem(LAST_PACK_NAME_KEY);
+        const next = addToRecentPacks(file.name, null, getRecentPacks());
+        setRecentPacks(next);
+      }
     } catch (err) {
       if (err instanceof PackLoadError) {
         const found = err.foundPaths.length > 0
@@ -118,6 +235,85 @@ function App() {
       setIsLoading(false);
     }
   };
+
+  /** Apply preloaded demo pack data (from loadDemoPack). Avoids double parse. */
+  const handleDemoLoaded = useCallback(
+    (data: AuditorPackData, demoId: string) => {
+      setError(null);
+      setPackData(data);
+      setLastLoadedDemoId(demoId);
+      const pv = data.packVerifyResult as { mismatches?: string[] } | undefined;
+      const mismatches = pv?.mismatches ?? [];
+      const hasConstitutionMismatch = mismatches.some((m) => /Constitution|manifest|Missing constitution|NON_STANDARD/i.test(m));
+      if (hasConstitutionMismatch) setDemoStale(true);
+      const zipPrefix = (data.zipSha256 ?? '').slice(0, 8) || '—';
+      const constitutionHash = data.manifest?.constitution_hash ?? data.gcView?.constitution?.hash ?? '';
+      const constitutionPrefix = constitutionHash.slice(0, 8) || '—';
+      const tid = data.manifest?.transcript_id ?? '';
+      const transcriptPrefix = tid.startsWith('transcript-') ? tid.slice(11, 19) : tid.slice(0, 8) || '—';
+      setLastLoadedDemoFingerprint({ zip: zipPrefix, constitution: constitutionPrefix, transcript: transcriptPrefix });
+      const fileName = data.fileName ?? data.zipFile?.name ?? 'demo.zip';
+      if (data.zipFile && data.zipFile.size <= MAX_LAST_PACK_BYTES) {
+        data.zipFile.arrayBuffer().then(
+          (buf) => {
+            const b64 = arrayBufferToBase64(buf);
+            sessionStorage.setItem(LAST_PACK_KEY, b64);
+            sessionStorage.setItem(LAST_PACK_NAME_KEY, fileName);
+            setRecentPacks((prev) => addToRecentPacks(fileName, b64, prev));
+          },
+          () => {
+            sessionStorage.removeItem(LAST_PACK_KEY);
+            sessionStorage.removeItem(LAST_PACK_NAME_KEY);
+            setRecentPacks((prev) => addToRecentPacks(fileName, null, prev));
+          }
+        );
+      } else {
+        sessionStorage.removeItem(LAST_PACK_KEY);
+        sessionStorage.removeItem(LAST_PACK_NAME_KEY);
+        setRecentPacks((prev) => addToRecentPacks(fileName, null, prev));
+      }
+    },
+    []
+  );
+
+  // Restore last-loaded pack from sessionStorage (for quick compare after refresh). Use stored name so real upload is not masked as "last-pack.zip".
+  useEffect(() => {
+    const stored = sessionStorage.getItem(LAST_PACK_KEY);
+    if (!stored) return;
+    (async () => {
+      try {
+        const blob = base64ToBlob(stored);
+        const name = sessionStorage.getItem(LAST_PACK_NAME_KEY);
+        const file = new File([blob], name ?? 'last-pack.zip', { type: 'application/zip' });
+        const data = await loadPackFromFile(file);
+        setPackData(data);
+      } catch {
+        sessionStorage.removeItem(LAST_PACK_KEY);
+        sessionStorage.removeItem(LAST_PACK_NAME_KEY);
+      }
+    })();
+  }, []);
+
+  const handleRecentSelect = useCallback(async (entry: RecentPackEntry) => {
+    if (entry.blobBase64) {
+      setIsLoading(true);
+      setError(null);
+      try {
+        const blob = base64ToBlob(entry.blobBase64);
+        const file = new File([blob], entry.name, { type: 'application/zip' });
+        const data = await loadPackFromFile(file);
+        setPackData(data);
+        setAttachments([]);
+      } catch (err) {
+        setError(err instanceof PackLoadError ? err.message : 'Failed to load pack');
+        setPackData(null);
+      } finally {
+        setIsLoading(false);
+      }
+    } else {
+      setError(`Pack "${entry.name}" was not stored (file too large). Load the file again.`);
+    }
+  }, []);
 
   // Listen for demo pack load events
   useEffect(() => {
@@ -148,60 +344,118 @@ function App() {
 
   return (
     <div className="app">
-      <header className="app-header">
-        <div className="app-header-inner">
-          <h1>pact<span className="app-title-underscore">_</span> Evidence Viewer</h1>
-          <p className="app-subtitle">Read-only evidence viewer for Auditor Packs</p>
+      {/* Single compact header: Home (Upload/Demos) or Loaded (Back) */}
+      <header className="viewer-compact-header" role="banner">
+        <div className="viewer-compact-brand-wrap">
+          <div className="viewer-compact-brand">
+            <span className="viewer-compact-wordmark">pact<span className="app-title-underscore">_</span></span>
+            <span className="viewer-compact-title">Evidence Viewer</span>
+          </div>
+          <p className="viewer-compact-disclaimer">Read-only evidence viewer for Auditor Packs.</p>
         </div>
+        {!packData && (
+          <nav className="console-tabs" role="tablist" aria-label="Home">
+            <button
+              id="landing-tab-upload"
+              type="button"
+              role="tab"
+              aria-selected={landingTab === 'upload'}
+              className={`console-tab ${landingTab === 'upload' ? 'console-tab--active' : ''}`}
+              onClick={() => setLandingTabPersisted('upload')}
+            >
+              Upload
+            </button>
+            <button
+              id="landing-tab-demos"
+              type="button"
+              role="tab"
+              aria-selected={landingTab === 'demos'}
+              className={`console-tab ${landingTab === 'demos' ? 'console-tab--active' : ''}`}
+              onClick={() => setLandingTabPersisted('demos')}
+            >
+              Demos
+            </button>
+          </nav>
+        )}
       </header>
 
-      <main className="app-main">
-        {!packData ? (
-          <div className="container load-page">
-            <div className="read-only-frame">
-              <div className="read-only-frame-title">Read-Only Evidence Viewer</div>
-              <div className="read-only-frame-desc">
-                <p>This viewer is read-only and does not execute transactions. The source of truth is the Auditor Pack ZIP.</p>
-                <p>This UI does not perform verification; verification must be done with the pact-verifier CLI.</p>
-                <p>For audit, dispute review, and insurance workflows. This tool does not provide legal advice.</p>
+      {!packData ? (
+        <main className="app-main console-main-wrap">
+            <div className="console-page container">
+              <div className="console-grid">
+                <aside className="console-rail">
+                  <div className="console-rail-card">
+                    {recentPacks.length > 0 ? (
+                      <RecentPacks recent={recentPacks} onSelect={handleRecentSelect} isLoading={isLoading} />
+                    ) : (
+                      <>
+                        <span className="recent-packs-label">Recent Packs</span>
+                        <p className="console-rail-empty">No recent packs</p>
+                      </>
+                    )}
+                  </div>
+                  <div className="console-rail-card">
+                    <VerifyBlock packData={null} />
+                  </div>
+                  <div className="console-rail-card console-rail-tip">
+                    <p className="console-tip-text">Tip: Run from repo root to verify a loaded pack.</p>
+                  </div>
+                </aside>
+                <div className="console-main" role="main">
+                  {landingTab === 'upload' && (
+                    <div className="console-upload-panel" role="tabpanel" aria-labelledby="landing-tab-upload">
+                      <div className="console-dropzone-wrap">
+                        <FileUpload
+                          onFileSelect={handleFileSelect}
+                          onError={(msg) => setError(msg || null)}
+                          isLoading={isLoading}
+                        />
+                      </div>
+                      <p className="console-upload-hint">Or pick from Recent Packs</p>
+                    </div>
+                  )}
+
+                  {landingTab === 'demos' && (
+                    <div className="console-demos-panel" role="tabpanel" aria-labelledby="landing-tab-demos">
+                      <DemoCards
+                        onDemoLoaded={handleDemoLoaded}
+                        onLoadStart={() => { setIsLoading(true); setError(null); }}
+                        onLoadEnd={() => setIsLoading(false)}
+                        isLoading={isLoading}
+                        onError={(msg: string) => setError(msg)}
+                        demoStale={demoStale}
+                        loadedDemoFingerprint={lastLoadedDemoFingerprint}
+                        loadedDemoId={lastLoadedDemoId}
+                      />
+                    </div>
+                  )}
+
+                  {error && (
+                    <div className="error-message console-error" role="alert">
+                      <strong>Error:</strong> {error}
+                    </div>
+                  )}
+                </div>
               </div>
             </div>
-            <DemoPackLoader onLoadPack={handleFileSelect} isLoading={isLoading} onError={(msg) => setError(msg)} />
-            <p className="upload-helper">Or drag-drop an Auditor Pack ZIP below</p>
-            <FileUpload
-              onFileSelect={handleFileSelect}
-              onError={(msg) => setError(msg || null)}
-              isLoading={isLoading}
-            />
-            <VerifyBlock packData={null} />
-            {error && (
-              <div className="error-message" role="alert">
-                <strong>Error:</strong> {error}
-              </div>
-            )}
-          </div>
-        ) : (
-          <div className="container viewer-section">
-            {packData.source === 'demo_public' &&
-              (packData.packVerifyResult as { recompute_ok?: boolean } | undefined)?.recompute_ok === false &&
-              !packData.demoPublicPath?.includes('semantic_tampered') && (
-                <div className="demo-out-of-sync-banner" role="alert">
-                  This demo pack is out of sync with the current verifier. Regenerate required.
-                </div>
-              )}
-
-            {/* Load bar: back + status + snapshot loader + exports */}
-            <header id="viewer-load-bar" className="viewer-header">
+        </main>
+      ) : (
+        <>
+          {/* Loaded-pack: toolbar + sticky tabs (header is shared above) */}
+          <div className="viewer-compact-shell">
+            <div className="viewer-toolbar">
               <button
-                className="back-button"
+                type="button"
+                className="viewer-back-link"
                 onClick={() => {
                   setPackData(null);
                   setAttachments([]);
                 }}
+                aria-label="Back"
               >
-                ← Load different pack
+                ←
               </button>
-              <div className="viewer-header-right">
+              <div className="viewer-toolbar-right">
                 <div className="viewer-status-bar" role="status" aria-label="Load status">
                   <span className="viewer-status-item viewer-status-loaded">
                     <span className="viewer-status-dot" aria-hidden>●</span>
@@ -232,6 +486,7 @@ function App() {
                     )}
                   </span>
                 </div>
+                <div className="viewer-toolbar-actions">
                 {effectiveSnapshot == null && (
                   <>
                     <input
@@ -262,12 +517,115 @@ function App() {
                     {snapshotLoadError}
                   </span>
                 )}
-                <div className="export-buttons-row" role="group" aria-label="Export actions">
-                  <ExportPDFButton packData={packData} />
-                  <ExportInsurerPDFButton packData={packData} />
+                <details className="viewer-export-dropdown" ref={exportDropdownRef}>
+                  <summary className="viewer-export-trigger">Export ▾</summary>
+                  <div className="viewer-export-menu" onClick={() => exportDropdownRef.current?.removeAttribute('open')}>
+                    <ExportPDFButton packData={packData} />
+                    <ExportInsurerPDFButton packData={packData} />
+                  </div>
+                </details>
                 </div>
               </div>
-            </header>
+              <div className="viewer-toolbar-kebab-wrap">
+                <button
+                  type="button"
+                  className="viewer-toolbar-kebab"
+                  aria-label="Actions"
+                  aria-expanded={kebabOpen}
+                  onClick={() => setKebabOpen((o) => !o)}
+                >
+                  ⋮
+                </button>
+                {kebabOpen && (
+                  <div className="viewer-toolbar-kebab-menu" ref={kebabMenuRef} onClick={() => setKebabOpen(false)}>
+                    {effectiveSnapshot == null && (
+                      <button
+                        type="button"
+                        className="viewer-kebab-item"
+                        onClick={() => { snapshotFileInputRef.current?.click(); }}
+                      >
+                        Load Passport Snapshot
+                      </button>
+                    )}
+                    <div className="viewer-kebab-export">
+                      <span className="viewer-kebab-label">Export</span>
+                      <ExportPDFButton packData={packData} />
+                      <ExportInsurerPDFButton packData={packData} />
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <div className="viewer-tabs-sticky">
+              {(() => {
+                const visibleTabs = VIEWER_TABS.filter(
+                  (t) => !('optional' in t && t.optional) || effectiveSnapshot != null
+                );
+                return (
+                  <nav className="viewer-tab-list viewer-tab-list-compact" role="tablist" aria-label="Viewer sections">
+                    {visibleTabs.map((tab) => (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        role="tab"
+                        id={`viewer-tab-${tab.id}`}
+                        aria-selected={activeViewerTab === tab.id}
+                        aria-controls={`viewer-tabpanel-${tab.id}`}
+                        className="viewer-tab"
+                        onClick={() => setActiveViewerTab(tab.id)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+                            e.preventDefault();
+                            const i = visibleTabs.findIndex((t) => t.id === activeViewerTab);
+                            const next = e.key === 'ArrowRight' ? i + 1 : i - 1;
+                            const idx = next < 0 ? visibleTabs.length - 1 : next % visibleTabs.length;
+                            setActiveViewerTab(visibleTabs[idx].id);
+                          }
+                        }}
+                      >
+                        {tab.label}
+                      </button>
+                    ))}
+                  </nav>
+                );
+              })()}
+            </div>
+          </div>
+
+          <main className="app-main">
+          <div className="container viewer-section viewer-section-compact">
+            {packData.source === 'demo_public' &&
+              !packData.demoPublicPath?.includes('semantic_tampered') &&
+              (() => {
+                const pv = packData.packVerifyResult as { recompute_ok?: boolean; mismatches?: string[] } | undefined;
+                if (pv?.recompute_ok !== false) return null;
+                const mismatches = pv.mismatches ?? [];
+                const hasConstitutionOrManifestMismatch = mismatches.some(
+                  (m) => /Constitution|manifest|Missing constitution/i.test(m)
+                );
+                const notes = packData.gcView?.integrity?.notes ?? [];
+                const hasTranscriptClaimMismatch = notes.some(
+                  (n) =>
+                    typeof n === 'string' &&
+                    /transcript_hash did not match|Claimed failure-event transcript_hash/i.test(n)
+                );
+                if (hasConstitutionOrManifestMismatch) {
+                  return (
+                    <div className="demo-out-of-sync-banner" role="alert">
+                      This demo pack is out of sync with the current verifier. Regenerate required.
+                    </div>
+                  );
+                }
+                if (hasTranscriptClaimMismatch) {
+                  return (
+                    <div className="demo-out-of-sync-banner" role="alert">
+                      Transcript integrity claim mismatch: stored transcript_hash does not match recomputed hash.
+                    </div>
+                  );
+                }
+                return null;
+              })()}
 
             {/* Revocation warning (warn-only): evidence remains valid */}
             {effectiveSnapshot?.entities?.some((e) => e.anchors?.some((a) => a.revoked === true)) && (
@@ -275,40 +633,6 @@ function App() {
                 Warning: One or more identity attestations have been revoked. Evidence remains verified; trust signals may be downgraded.
               </div>
             )}
-
-            {/* Nav tabs: directly under load bar */}
-            {(() => {
-              const visibleTabs = VIEWER_TABS.filter(
-                (t) => !('optional' in t && t.optional) || effectiveSnapshot != null
-              );
-              return (
-                <nav className="viewer-tab-list" role="tablist" aria-label="Viewer sections">
-                  {visibleTabs.map((tab) => (
-                    <button
-                      key={tab.id}
-                      type="button"
-                      role="tab"
-                      id={`viewer-tab-${tab.id}`}
-                      aria-selected={activeViewerTab === tab.id}
-                      aria-controls={`viewer-tabpanel-${tab.id}`}
-                      className="viewer-tab"
-                      onClick={() => setActiveViewerTab(tab.id)}
-                      onKeyDown={(e) => {
-                        if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
-                          e.preventDefault();
-                          const i = visibleTabs.findIndex((t) => t.id === activeViewerTab);
-                          const next = e.key === 'ArrowRight' ? i + 1 : i - 1;
-                          const idx = next < 0 ? visibleTabs.length - 1 : next % visibleTabs.length;
-                          setActiveViewerTab(visibleTabs[idx].id);
-                        }
-                      }}
-                    >
-                      {tab.label}
-                    </button>
-                  ))}
-                </nav>
-              );
-            })()}
 
             {/* Tab panels */}
             <div
@@ -362,9 +686,14 @@ function App() {
             >
               <ExecutionSummaryPanel
                 gcView={packData.gcView}
+                judgment={packData.judgment}
                 integrityVerdict={getIntegrityVerdict(packData).verdict}
                 transcriptJson={packData.transcript}
                 replayVerifyResult={packData.replayVerifyResult as { errors?: Array<{ round_number?: number; message?: string }> } | null | undefined}
+              />
+              <ProphetPanel
+                prophetSnapshot={packData.prophetSnapshot ?? null}
+                prophetArtifact={packData.prophetArtifact ?? null}
               />
             </div>
 
@@ -408,8 +737,9 @@ function App() {
               />
             </div>
           </div>
-        )}
-      </main>
+          </main>
+        </>
+      )}
 
       {packData && (
         <PartyModal

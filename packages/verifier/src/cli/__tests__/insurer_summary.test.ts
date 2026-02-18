@@ -10,6 +10,7 @@ import { dirname } from "node:path";
 import { execSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import JSZip from "jszip";
+import { loadConstitution } from "../../load_constitution_node.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -82,7 +83,7 @@ describe("Insurer Summary CLI", () => {
         // Single-transcript context: tier B due to delta-based scoring
         expect(["COVERED", "COVERED_WITH_SURCHARGE"]).toContain(output.coverage);
         expect(output.risk_factors).toEqual([]);
-        expect(output.constitution_hash).toBeDefined();
+        expect(output.constitution_hash).toBe(loadConstitution().hash.substring(0, 16) + "...");
       } finally {
         if (existsSync(tempDir)) {
           rmSync(tempDir, { recursive: true, force: true });
@@ -210,6 +211,7 @@ describe("Insurer Summary CLI", () => {
         // Required fields
         expect(output).toHaveProperty("version");
         expect(output).toHaveProperty("constitution_hash");
+        expect(output.constitution_hash).toBe(loadConstitution().hash.substring(0, 16) + "...");
         expect(output).toHaveProperty("integrity");
         expect(output).toHaveProperty("outcome");
         expect(output).toHaveProperty("fault_domain");
@@ -283,37 +285,26 @@ describe("Insurer Summary CLI", () => {
 
   describe("constitution hash enforcement", () => {
     it("should return normal coverage for standard constitution pack", async () => {
-      // Create a standard auditor pack
       const transcriptPath = resolve(repoRoot, "fixtures/success/SUCCESS-001-simple.json");
       const tempDir = join(repoRoot, "tmp_test_insurer_standard");
       if (existsSync(tempDir)) {
         rmSync(tempDir, { recursive: true, force: true });
       }
       mkdirSync(tempDir, { recursive: true });
-      
       const packPath = join(tempDir, "standard_pack.zip");
-      
       try {
-        // Create pack using auditor-pack CLI
         const verifierPath = resolve(repoRoot, "packages", "verifier");
         let packScript = join(verifierPath, "dist", "cli", "auditor_pack.js");
         if (!existsSync(packScript)) {
           packScript = join(verifierPath, "src", "cli", "auditor_pack.ts");
         }
-        
         const packCommand = packScript.endsWith(".ts")
           ? `tsx "${packScript}" --transcript "${transcriptPath}" --out "${packPath}"`
           : `node "${packScript}" --transcript "${transcriptPath}" --out "${packPath}"`;
-        
         execSync(packCommand, { cwd: repoRoot, stdio: "pipe" });
-        
-        // Run insurer-summary on the pack
         const result = await runCLI(["--pack", packPath]);
-        
         expect(result.exitCode).toBe(0);
         const output = JSON.parse(result.stdout);
-        
-        // Standard pack should have normal coverage (not EXCLUDED)
         expect(output.coverage).not.toBe("EXCLUDED");
         expect(output.risk_factors).not.toContain("NON_STANDARD_RULES");
         expect(output.surcharges).not.toContain("NON_STANDARD_CONSTITUTION");

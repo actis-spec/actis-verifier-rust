@@ -275,3 +275,9 @@ produces deterministic outputs
 emits evidence consistent with this Constitution
 
 is considered Pact-compliant.
+
+14. Appendices
+
+Normative appendices extend this Constitution under the same versioning and amendment rules.
+
+[Appendix P — Prophet Actuarial Specification](../../../docs/CONSTITUTION_APPENDIX_P_PROPHET.md): constitution-appendix-p/1.0. Appendix P defines Prophet’s frozen actuarial semantics (outcome taxonomy, dimensions, priors, backoff levels, and constants) for deterministic risk and outcome aggregation.

@@ -1,7 +1,7 @@
 import JSZip from "jszip";
 import { verifyAuditorPackFromBytes } from "@pact/verifier/core";
 import { STANDARD_CONSTITUTION } from "./standard_constitution";
-import type { AuditorPackData, IntegrityResult, Manifest, GCView, Judgment, InsurerSummary, PassportSnapshotView } from "../types";
+import type { AuditorPackData, IntegrityResult, Manifest, GCView, Judgment, InsurerSummary, PassportSnapshotView, ProphetArtifact, ProphetSnapshotV1View } from "../types";
 
 /** Canonical paths (preferred). */
 const CANONICAL = {
@@ -90,11 +90,23 @@ export class PackLoadError extends Error {
   }
 }
 
+export type LoadPackOptions = { verifyPath?: string; source?: "demo_public" | "drag_drop" };
+
 export async function loadPackFromFile(
   file: File,
-  options?: { verifyPath?: string; source?: "demo_public" | "drag_drop" }
+  options?: LoadPackOptions
 ): Promise<AuditorPackData> {
   const buf = await file.arrayBuffer();
+  return loadPackFromBytes(buf, file.name, options);
+}
+
+/** Load and parse an auditor pack from bytes. Same code path as loadPackFromFile (used by drag-drop and demo fetch). */
+export async function loadPackFromBytes(
+  buffer: ArrayBuffer,
+  fileName: string,
+  options?: LoadPackOptions
+): Promise<AuditorPackData> {
+  const buf = buffer;
   const zip = await JSZip.loadAsync(buf);
   const map = buildMap(zip);
   const allPaths = Array.from(map.keys()).sort();
@@ -163,11 +175,39 @@ export async function loadPackFromFile(
     boxerSnapshot = manifest.passport_snapshot as PassportSnapshotView;
   }
 
+  let prophetArtifact: ProphetArtifact | null = null;
+  const prophetRes = getFile(map, "derived/prophet_artifact.json");
+  if (prophetRes) {
+    try {
+      const prophetContent = await prophetRes.async("string");
+      const parsed = JSON.parse(prophetContent) as Record<string, unknown>;
+      if (parsed != null && typeof parsed === "object" && typeof parsed.version === "string") {
+        prophetArtifact = parsed as ProphetArtifact;
+      }
+    } catch {
+      // ignore
+    }
+  }
+
+  let prophetSnapshot: ProphetSnapshotV1View | null = null;
+  const prophetSnapshotRes = getFile(map, "derived/prophet_snapshot_v1.json");
+  if (prophetSnapshotRes) {
+    try {
+      const content = await prophetSnapshotRes.async("string");
+      const parsed = JSON.parse(content) as Record<string, unknown>;
+      if (parsed?.schema_version === "prophet_snapshot_v1" && Array.isArray(parsed.contexts)) {
+        prophetSnapshot = parsed as unknown as ProphetSnapshotV1View;
+      }
+    } catch {
+      // ignore
+    }
+  }
+
   let outcomeEvents: string | undefined;
   const outcomeEventsRes = getFile(map, "derived/outcome_events.json");
   if (outcomeEventsRes) {
     try {
-      outcomeEvents = await outcomeEventsRes.file.async("string");
+      outcomeEvents = await outcomeEventsRes.async("string");
     } catch {
       // ignore
     }
@@ -222,6 +262,8 @@ export async function loadPackFromFile(
     (m) => /checksum|file in checksums not found/i.test(m)
   );
 
+  const zipSha256 = await sha256Async(zipBytes);
+
   const integrityResult: IntegrityResult = {
     status,
     checksums: {
@@ -253,6 +295,7 @@ export async function loadPackFromFile(
     warnings: packVerifyResult.mismatches ?? [],
   };
 
+  const zipFile = new File([buffer], fileName, { type: "application/zip" });
   return {
     manifest,
     gcView,
@@ -263,11 +306,15 @@ export async function loadPackFromFile(
     transcript: transcriptContent,
     transcriptId,
     outcomeEvents,
-    zipFile: file,
+    zipFile,
+    fileName,
     source,
+    zipSha256,
     demoPublicPath,
     packVerifyResult,
     integrityResult,
     boxerSnapshot: boxerSnapshot ?? undefined,
+    prophetArtifact: prophetArtifact ?? undefined,
+    prophetSnapshot: prophetSnapshot ?? undefined,
   };
 }
