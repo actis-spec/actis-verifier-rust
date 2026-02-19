@@ -146,12 +146,12 @@ describe('getIntegrityVerdict', () => {
     expect(v.verdict).toBe('TAMPERED');
   });
 
-  it('returns INVALID when recompute_ok is false but not constitution/manifest (e.g. transcript claim mismatch)', () => {
+  it('returns INDETERMINATE when recompute_ok is false but checksums pass (semantic tamper)', () => {
     const pack = minimalPack({
       gcView: gcView({ hash_chain: 'VALID', signatures_verified: { verified: 2, total: 2 } }),
       packVerifyResult: { recompute_ok: false, checksums_ok: true, mismatches: ['derived/gc_view.json mismatch after canonicalization (...)'] },
       integrityResult: {
-        status: 'TAMPERED',
+        status: 'INDETERMINATE',
         checksums: { status: 'VALID', checkedCount: 1, totalCount: 1, failures: [] },
         hashChain: { status: 'VALID' },
         signatures: { status: 'VALID', verifiedCount: 2, totalCount: 2, failures: [] },
@@ -159,8 +159,8 @@ describe('getIntegrityVerdict', () => {
       } as IntegrityResult,
     });
     const v = getIntegrityVerdict(pack);
-    expect(v.verdict).toBe('INVALID');
-    expect(v.color).toBe('red');
+    expect(v.verdict).toBe('INDETERMINATE');
+    expect(v.color).toBe('amber');
   });
 
   it('returns TAMPERED when recompute_ok is false and constitution/manifest mismatch', () => {

@@ -398,15 +398,44 @@ describe('Golden: state and badges from canonical packs', () => {
     }
   });
 
-  it('tamper pack (semantic/claim mismatch) => INDETERMINATE, INDETERMINATE + UNAVAILABLE (muted)', { timeout: 15000 }, async () => {
-    if (!packExists('tamper')) return;
-    const path = getPackPath('tamper');
-    const pack = await loadPackFromFile(fileFromPath(path, 'auditor_pack_semantic_tampered.zip'));
-    const verdict = getIntegrityVerdict(pack).verdict as IntegrityVerdictKind;
-    const outcomeInput = getOutcomeInputFromPack(pack);
+  it('tamper pack (semantic/claim mismatch) => INDETERMINATE, INDETERMINATE + UNAVAILABLE (muted)', () => {
+    // Use mock pack: semantic tamper = recompute_ok=false, checksums_ok=true, hash_chain VALID, sigs full.
+    // Product semantics: semantic mismatch (derived altered, attacker recomputed checksums) => INDETERMINATE.
+    const semanticTamperPack = {
+      packVerifyResult: { recompute_ok: false, checksums_ok: true, mismatches: ['derived/gc_view.json mismatch after canonicalization'] },
+      integrityResult: {
+        status: 'INDETERMINATE',
+        checksums: { status: 'VALID', checkedCount: 1, totalCount: 1, failures: [] },
+        hashChain: { status: 'VALID' },
+        signatures: { status: 'VALID', verifiedCount: 3, totalCount: 3, failures: [] },
+        warnings: [] as string[],
+      },
+      gcView: {
+        integrity: { hash_chain: 'VALID' as const, signatures_verified: { verified: 3, total: 3 } },
+        executive_summary: {
+          status: 'TAMPERED_STATUS',
+          what_happened: '',
+          money_moved: true,
+          final_outcome: null,
+          settlement_attempted: true,
+        },
+      },
+      transcript: JSON.stringify({ transcript_version: 'pact-transcript/4.0', rounds: [1, 2, 3] }),
+      manifest: {},
+      judgment: {},
+      insurerSummary: {},
+      checksums: '',
+      constitution: '',
+      transcriptId: '',
+      source: 'drag_drop' as const,
+    } as Parameters<typeof getIntegrityVerdict>[0];
+
+    const verdict = getIntegrityVerdict(semanticTamperPack).verdict as IntegrityVerdictKind;
+    const outcomeInput = getOutcomeInputFromPack(semanticTamperPack);
     const classifiedOutcome = classifyOutcome(outcomeInput);
     const state = deriveSummaryState({ integrityVerdict: verdict, ...outcomeInput });
     // Semantic tamper (derived output altered) is INDETERMINATE, not TAMPERED (reserved for cryptographic tamper).
+    expect(verdict).toBe('INDETERMINATE');
     expect(state).toBe(SummaryState.INDETERMINATE);
     expect(getIntegrityBadge(state).label).toBe('INDETERMINATE');
     expect(getOutcomeBadge(state, classifiedOutcome)).toEqual({ label: 'UNAVAILABLE', tone: 'muted' });

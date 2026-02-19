@@ -145,16 +145,17 @@ describe('outcomeBadgeFromCode', () => {
 });
 
 describe('deriveSummaryBadges', () => {
-  it('gates outcome by integrity: UNAVAILABLE when TAMPERED or INVALID', () => {
+  it('gates outcome by integrity: CLAIMED when TAMPERED or INVALID or INDETERMINATE', () => {
+    // Semantic tamper (recompute_ok=false, checksums_ok=true) => INDETERMINATE per product semantics
     const packRecomputeOnly = minimalPack({
       gcView: gcView({ executive_summary: { status: 'COMPLETED', what_happened: '', money_moved: true, final_outcome: 'COMPLETED', settlement_attempted: true }, integrity: { hash_chain: 'VALID', signatures_verified: { verified: 2, total: 2 }, final_hash_validation: 'MATCH' } }),
       packVerifyResult: { recompute_ok: false, checksums_ok: true },
-      integrityResult: { status: 'TAMPERED', checksums: { status: 'VALID', checkedCount: 1, totalCount: 1, failures: [] }, hashChain: { status: 'VALID' }, signatures: { status: 'VALID', verifiedCount: 2, totalCount: 2, failures: [] }, warnings: [] } as IntegrityResult,
+      integrityResult: { status: 'INDETERMINATE', checksums: { status: 'VALID', checkedCount: 1, totalCount: 1, failures: [] }, hashChain: { status: 'VALID' }, signatures: { status: 'VALID', verifiedCount: 2, totalCount: 2, failures: [] }, warnings: [] } as IntegrityResult,
     });
-    const badgesInvalid = deriveSummaryBadges(packRecomputeOnly);
-    expect(badgesInvalid.integrityVerdict).toBe('INVALID');
-    expect(badgesInvalid.outcomeBadge).toBe('CLAIMED');
-    expect(badgesInvalid.showWarningBanner).toBe(true);
+    const badgesRecomputeOnly = deriveSummaryBadges(packRecomputeOnly);
+    expect(badgesRecomputeOnly.integrityVerdict).toBe('INDETERMINATE');
+    expect(badgesRecomputeOnly.outcomeBadge).toBe('CLAIMED');
+    expect(badgesRecomputeOnly.showWarningBanner).toBe(true);
 
     const packTampered = minimalPack({
       gcView: gcView({ executive_summary: { status: 'COMPLETED', what_happened: '', money_moved: true, final_outcome: 'COMPLETED', settlement_attempted: true }, integrity: { hash_chain: 'INVALID', signatures_verified: { verified: 1, total: 1 }, final_hash_validation: 'MATCH' } }),

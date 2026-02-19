@@ -105,11 +105,19 @@ export function getIntegrityVerdict(pack: AuditorPackData): IntegrityVerdict {
   const hashChainInvalid = hashChainOk === false;
   const sigsNotFull = sigsTotal > 0 && sigsVerified < sigsTotal;
 
-  // 1) TAMPERED: checksums failed, signatures invalid, hash chain broken, or constitution/manifest mismatch
-  if (checksumsInvalid || hashChainInvalid || sigsNotFull) {
+  // Constitution/manifest mismatch when recompute failed => TAMPERED (takes precedence)
+  if (recomputeOk === false && hasConstitutionOrManifestMismatch(pack)) {
     return { verdict: 'TAMPERED', color: 'red', details };
   }
-  if (recomputeOk === false && hasConstitutionOrManifestMismatch(pack)) {
+
+  // Semantic tamper: recompute failed but checksums pass (attacker recomputed checksums).
+  // Product semantics: semantic mismatch (derived altered) => INDETERMINATE, not TAMPERED.
+  if (recomputeOk === false && checksumsOk === true) {
+    return { verdict: 'INDETERMINATE', color: 'amber', details };
+  }
+
+  // 1) TAMPERED: checksums failed, signatures invalid, hash chain broken
+  if (checksumsInvalid || hashChainInvalid || sigsNotFull) {
     return { verdict: 'TAMPERED', color: 'red', details };
   }
 

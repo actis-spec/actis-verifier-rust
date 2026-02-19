@@ -18,11 +18,13 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 const repoRoot = resolve(__dirname, "../../../../..");
 
+// Use built bin to avoid npx/network in sandbox
+const verifierBin = resolve(__dirname, "../../../dist/bin/pact-verifier.js");
+
 // Helper to run auditor-pack CLI
 function runAuditorPack(args: string[], cwd?: string): { stdout: string; stderr: string; exitCode: number } {
-  const cliPath = resolve(__dirname, "../../cli/auditor_pack.ts");
   try {
-    const result = execSync(`npx tsx "${cliPath}" ${args.join(" ")}`, {
+    const result = execSync(`node "${verifierBin}" auditor-pack ${args.join(" ")}`, {
       encoding: "utf8",
       cwd: cwd || repoRoot,
       stdio: ["pipe", "pipe", "pipe"],
@@ -39,9 +41,8 @@ function runAuditorPack(args: string[], cwd?: string): { stdout: string; stderr:
 
 // Helper to run auditor-pack-verify CLI
 function runAuditorPackVerify(args: string[], cwd?: string): { stdout: string; stderr: string; exitCode: number } {
-  const cliPath = resolve(__dirname, "../../cli/auditor_pack_verify.ts");
   try {
-    const result = execSync(`npx tsx "${cliPath}" ${args.join(" ")}`, {
+    const result = execSync(`node "${verifierBin}" auditor-pack-verify ${args.join(" ")}`, {
       encoding: "utf8",
       cwd: cwd || repoRoot,
       stdio: ["pipe", "pipe", "pipe"],
@@ -241,11 +242,37 @@ describe("Auditor Pack Verify CLI", () => {
     });
 
     it("semantic tamper pack (gc_view altered only): recompute_ok=false, prophet_hash_ok=true, Prophet: hash ok", async () => {
-      const tamperPath = join(repoRoot, "design_partner_bundle", "demo", "h5-golden", "tamper", "auditor_pack_semantic_tampered.zip");
-      if (!existsSync(tamperPath)) return;
+      // Create pack in-test so we don't depend on demo scripts or pre-built packs
+      const sourcePath = join(tempDir, "semantic_tamper_source.zip");
+      const transcriptPath = join(repoRoot, "fixtures/success/SUCCESS-001-simple.json");
+      const packResult = runAuditorPack(["--transcript", transcriptPath, "--out", sourcePath, "--include-prophet"]);
+      if (packResult.exitCode !== 0 || !existsSync(sourcePath)) return;
 
-      const packBytes = new Uint8Array(readFileSync(tamperPath));
-      const report = await verifyAuditorPackFromBytes(packBytes, {
+      const zip = await JSZip.loadAsync(readFileSync(sourcePath));
+      if (!zip.file("derived/prophet_snapshot_v1.json")) return;
+
+      // Semantic tamper: modify gc_view.json only (leave Prophet snapshot and hash intact)
+      const gcViewFile = zip.file("derived/gc_view.json")!;
+      const gcView = JSON.parse(await gcViewFile.async("string"));
+      gcView.executive_summary = gcView.executive_summary ?? {};
+      gcView.executive_summary.status = "TAMPERED_STATUS";
+      zip.file("derived/gc_view.json", JSON.stringify(gcView, null, 2));
+
+      // Recompute checksums (simulate sophisticated attacker)
+      const sha256Hex = (data: string | Uint8Array) =>
+        createHash("sha256").update(typeof data === "string" ? Buffer.from(data, "utf8") : Buffer.from(data)).digest("hex");
+      const fileNames = Object.keys(zip.files || {}).filter((n) => !zip.files![n].dir);
+      const normalize = (n: string) => n.replace(/\\/g, "/").replace(/^\.\/+/, "");
+      const checksumLines: string[] = [];
+      for (const name of fileNames.sort()) {
+        if (normalize(name) === "checksums.sha256") continue;
+        const content = await zip.file(name)!.async("nodebuffer");
+        checksumLines.push(`${sha256Hex(content)}  ${normalize(name)}`);
+      }
+      zip.file("checksums.sha256", checksumLines.join("\n") + "\n");
+
+      const tamperedBuffer = await zip.generateAsync({ type: "nodebuffer" });
+      const report = await verifyAuditorPackFromBytes(new Uint8Array(tamperedBuffer), {
         sha256Async: async (data: string | Uint8Array) => {
           const buf = typeof data === "string" ? Buffer.from(data, "utf8") : Buffer.from(data);
           return createHash("sha256").update(buf).digest("hex");
@@ -254,12 +281,13 @@ describe("Auditor Pack Verify CLI", () => {
         allowNonstandard: true,
       });
 
-      expect(report.prophet_present).toBe(true);
       expect(report.recompute_ok).toBe(false);
+      expect(report.checksums_ok).toBe(true);
+      expect(report.prophet_present).toBe(true);
       expect(report.prophet_hash_ok).toBe(true);
       expect(report.prophet_lines).toContain("Prophet: hash ok");
-      expect(report.mismatches.some((m: string) => m.includes("Prophet snapshot hash mismatch"))).toBe(false);
       expect(report.mismatches.some((m: string) => m.includes("gc_view") || m.includes("derived/gc_view"))).toBe(true);
+      expect(report.mismatches.some((m: string) => m.includes("Prophet snapshot hash mismatch"))).toBe(false);
     });
 
     it("should verify manifest constitution fields match recomputed values deterministically", async () => {

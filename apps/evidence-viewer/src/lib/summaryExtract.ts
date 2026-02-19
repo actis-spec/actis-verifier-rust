@@ -383,7 +383,7 @@ export function deriveSummaryBadges(pack: AuditorPackData): SummaryBadges {
   const verdict = getIntegrityVerdict(pack);
   const integrity = verdict.verdict;
   const isIntegrityValid = integrity === 'VERIFIED';
-  const showWarningBanner = integrity === 'TAMPERED' || integrity === 'INVALID';
+  const showWarningBanner = integrity === 'TAMPERED' || integrity === 'INVALID' || integrity === 'INDETERMINATE';
 
   const { badge: outcomeBadge, reason, debugWhy } = deriveOutcomeStatus(integrity, pack);
   const outcomeBadgeClass = outcomeBadgeToClass(outcomeBadge);

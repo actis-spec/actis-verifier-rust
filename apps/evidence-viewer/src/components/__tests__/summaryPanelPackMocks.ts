@@ -122,19 +122,22 @@ export function mockPackTrustedTimeout(): AuditorPackData {
   );
 }
 
-/** Produces UNTRUSTED_INVALID: INVALID + UNTRUSTED (recompute failed, e.g. transcript claim mismatch; not TAMPERED) */
+/** Produces UNTRUSTED_INVALID: INVALID + UNTRUSTED (recompute failed, e.g. transcript claim mismatch; not TAMPERED)
+ * Uses checksums UNAVAILABLE so getChecksumsOk returns null; recompute_ok=false then yields INVALID.
+ * (recompute_ok=false + checksums_ok=true yields INDETERMINATE, semantic tamper)
+ */
 export function mockPackUntrustedInvalid(): AuditorPackData {
   return packWithIntegrity(
     {
-      status: 'TAMPERED', // loadPack sets this from recompute_ok false; verdict logic yields INVALID when no constitution mismatch
+      status: 'TAMPERED', // loadPack sets this from recompute_ok false
       hashChain: { status: 'VALID' },
       signatures: { status: 'VALID', verifiedCount: 1, totalCount: 1, failures: [] },
-      checksums: { status: 'VALID', checkedCount: 1, totalCount: 1, failures: [] },
+      checksums: { status: 'UNAVAILABLE', checkedCount: 0, totalCount: 0, failures: [] },
       warnings: ['derived/gc_view.json mismatch after canonicalization (...)'],
     },
-    baseGcView(), // hash_chain VALID so only recompute_ok drives INVALID
+    baseGcView(),
     baseJudgment,
-    { recompute_ok: false, checksums_ok: true, mismatches: ['derived/gc_view.json mismatch after canonicalization (...)'] }
+    { recompute_ok: false, mismatches: ['derived/gc_view.json mismatch after canonicalization (...)'] }
   );
 }
 

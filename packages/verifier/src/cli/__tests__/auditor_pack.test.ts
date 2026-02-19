@@ -15,11 +15,12 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 const repoRoot = resolve(__dirname, "../../../../..");
 
-// Helper to run CLI
+// Helper to run CLI (uses built bin to avoid npx/network in sandbox)
+const verifierBin = resolve(__dirname, "../../../dist/bin/pact-verifier.js");
+
 function runCLI(args: string[], cwd?: string): { stdout: string; stderr: string; exitCode: number } {
-  const cliPath = resolve(__dirname, "../../cli/auditor_pack.ts");
   try {
-    const result = execSync(`npx tsx "${cliPath}" ${args.join(" ")}`, {
+    const result = execSync(`node "${verifierBin}" auditor-pack ${args.join(" ")}`, {
       encoding: "utf8",
       cwd: cwd || repoRoot,
       stdio: ["pipe", "pipe", "pipe"],
