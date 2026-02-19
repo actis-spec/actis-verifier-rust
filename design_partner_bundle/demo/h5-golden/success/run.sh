@@ -23,6 +23,10 @@ FIXTURE="$REPO_ROOT/fixtures/success/SUCCESS-001-simple.json"
 AUDITOR_PACK="$SCRIPT_DIR/auditor_pack_success.zip"
 VERIFIER="$REPO_ROOT/bin/pact-verifier.mjs"
 
+# Ensure verifier and prophet are built (self-healing for clean clone)
+# shellcheck source=../../scripts/ensure_builds.sh
+source "$REPO_ROOT/design_partner_bundle/scripts/ensure_builds.sh"
+
 echo "==============================================================================" >&2
 echo "  H5 Golden Demo: Success Scenario (Scenario A - Happy Path)" >&2
 echo "==============================================================================" >&2

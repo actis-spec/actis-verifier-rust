@@ -31,6 +31,10 @@ FIXTURE="$REPO_ROOT/fixtures/failures/PACT-101-policy-violation.json"
 AUDITOR_PACK="$SCRIPT_DIR/auditor_pack_101.zip"
 VERIFIER="$REPO_ROOT/bin/pact-verifier.mjs"
 
+# Ensure verifier and prophet are built (self-healing for clean clone)
+# shellcheck source=../../scripts/ensure_builds.sh
+source "$REPO_ROOT/design_partner_bundle/scripts/ensure_builds.sh"
+
 echo "==============================================================================" >&2
 echo "  H5 Golden Demo: Policy Abort Scenario (Scenario B - PACT-101)" >&2
 echo "==============================================================================" >&2

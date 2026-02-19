@@ -22,6 +22,10 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../../../.." && pwd)"
 VERIFIER="$REPO_ROOT/bin/pact-verifier.mjs"
 
+# Ensure verifier and prophet are built (self-healing for clean clone)
+# shellcheck source=../../scripts/ensure_builds.sh
+source "$REPO_ROOT/design_partner_bundle/scripts/ensure_builds.sh"
+
 SOURCE_PACK="$SCRIPT_DIR/../success/auditor_pack_success.zip"
 TAMPERED_PACK="$SCRIPT_DIR/auditor_pack_semantic_tampered.zip"
 WORK_DIR="$SCRIPT_DIR/.tamper_workdir"

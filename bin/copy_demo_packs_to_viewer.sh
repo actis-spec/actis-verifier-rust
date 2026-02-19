@@ -28,23 +28,23 @@ GOLDEN="$REPO_ROOT/design_partner_bundle/demo/h5-golden"
 DEST="$REPO_ROOT/apps/evidence-viewer/public/demo-packs"
 # Same entrypoint as bin/pact-verifier.mjs auditor-pack-verify (we run node directly to capture JSON)
 VERIFIER_SCRIPT="$REPO_ROOT/packages/verifier/dist/cli/auditor_pack_verify.js"
-VERIFIER_BUILT=""
 
-# 2) Create destination directory if missing
+# 2) Auto-build verifier and prophet if missing (clean-clone reproducibility)
+if [ ! -f "$VERIFIER_SCRIPT" ]; then
+  echo "Verifier not built; building verifier (and prophet if needed)..." >&2
+  if [ ! -f "$REPO_ROOT/packages/prophet/dist/index.js" ]; then
+    (cd "$REPO_ROOT" && pnpm -C packages/prophet build) >&2
+  fi
+  (cd "$REPO_ROOT" && pnpm -C packages/verifier build) >&2
+fi
+
+# 3) Create destination directory if missing
 mkdir -p "$DEST"
 
 # Run verifier on a copied pack; print verify: ok= recompute_ok= checksums_ok=. No change to pack bytes.
 verify_one() {
   local dst_path="$1"
-  if [ -z "$VERIFIER_BUILT" ]; then
-    if [ ! -f "$VERIFIER_SCRIPT" ]; then
-      echo "  (verifier not built; run pnpm -C packages/verifier build)"
-      VERIFIER_BUILT=0
-      return
-    fi
-    VERIFIER_BUILT=1
-  fi
-  if [ "$VERIFIER_BUILT" = "0" ]; then
+  if [ ! -f "$VERIFIER_SCRIPT" ]; then
     return
   fi
   local out
@@ -73,12 +73,12 @@ copy_one() {
   verify_one "$DEST/$dst_name"
 }
 
-# 3) Copy the 3 known packs
+# 4) Copy the 3 known packs
 copy_one "$GOLDEN/success/auditor_pack_success.zip" "auditor_pack_success.zip"
 copy_one "$GOLDEN/policy_abort/auditor_pack_101.zip" "auditor_pack_101.zip"
 copy_one "$GOLDEN/timeout/auditor_pack_timeout.zip" "auditor_pack_timeout.zip"
 
-# 4) Tamper: auto-detect zip under tamper/ (only *.zip, or prefer name containing "tamper")
+# 5) Tamper: auto-detect zip under tamper/ (only *.zip, or prefer name containing "tamper")
 TAMPER_DIR="$GOLDEN/tamper"
 TAMPER_SRC=""
 if [ -d "$TAMPER_DIR" ]; then
@@ -105,6 +105,6 @@ if [ "$FAILED" -eq 1 ]; then
   exit 1
 fi
 
-# 5) Final line
+# 6) Final line
 echo ""
 echo "Demo packs copied. You can now load them from /demo-packs/ in the Viewer."
