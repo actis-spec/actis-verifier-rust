@@ -93,8 +93,12 @@ if [ -z "$PACKS_ZIPS" ]; then
     bash "$SETUP_SCRIPT" > /dev/null 2>&1 || true
     PACKS_ZIPS=$(find "$PACKS_DIR" -maxdepth 1 -name '*.zip' 2>/dev/null || true)
   fi
-  if [ -z "$PACKS_ZIPS" ]; then
-    echo "  Skipping pack verification (packs/ still empty); continuing with demo verification"
+  # Require at least packs/ or demo/h5-golden to have zips (no false green)
+  DEMO_ZIPS=$(find "$SCRIPT_DIR/demo/h5-golden" -maxdepth 2 -name '*.zip' 2>/dev/null || true)
+  if [ -z "$PACKS_ZIPS" ] && [ -z "$DEMO_ZIPS" ]; then
+    echo "❌ Error: setup_demo.sh did not produce any packs (packs/ and demo/h5-golden both empty)."
+    echo "   Ensure design_partner_bundle/demo_fixtures/h5-golden exists and run.sh scripts succeed."
+    exit 1
   fi
 fi
 
