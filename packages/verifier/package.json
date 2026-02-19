@@ -21,6 +21,7 @@
     "src/load_constitution_node.ts"
   ],
   "scripts": {
+    "pretest": "pnpm --filter @pact/prophet build && pnpm run build",
     "build": "pnpm run clean && pnpm run build:cli && pnpm run build:bin",
     "clean": "rm -rf dist",
     "build:cli": "node ../../node_modules/tsup/dist/cli-default.js src/cli/passport_v1_recompute.ts src/cli/judge_v4.ts src/cli/gc_view.ts src/cli/gc_summary.ts src/cli/insurer_summary.ts src/cli/contention_scan.ts src/cli/auditor_pack.ts src/cli/auditor_pack_verify.ts --format esm --outDir dist/cli --tsconfig tsconfig.json --silent --clean",
