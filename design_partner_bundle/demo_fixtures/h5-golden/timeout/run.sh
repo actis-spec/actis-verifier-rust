@@ -26,7 +26,9 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../../../.." && pwd)"
 FIXTURE="$SCRIPT_DIR/PACT-404-settlement-timeout.json"
 [ -f "$FIXTURE" ] || FIXTURE="$REPO_ROOT/fixtures/failures/PACT-404-settlement-timeout.json"
 AUDITOR_PACK="$SCRIPT_DIR/auditor_pack_timeout.zip"
-VERIFIER="$REPO_ROOT/bin/pact-verifier.mjs"
+# Always use repo verifier (node + path) so constitution hash and Prophet match current standard
+VERIFIER_BIN="$REPO_ROOT/bin/pact-verifier.mjs"
+run_verifier() { node "$VERIFIER_BIN" "$@"; }
 
 # Ensure verifier and prophet are built (self-healing for clean clone)
 # shellcheck source=../../scripts/ensure_builds.sh
@@ -44,7 +46,7 @@ echo "" >&2
 # -----------------------------------------------------------------------------
 echo "Step 1: Generating auditor pack..." >&2
 
-"$VERIFIER" auditor-pack \
+run_verifier auditor-pack \
     --transcript "$FIXTURE" \
     --out "$AUDITOR_PACK" \
     --include-prophet
@@ -62,7 +64,7 @@ echo "" >&2
 # -----------------------------------------------------------------------------
 echo "Step 2: Verifying auditor pack integrity..." >&2
 
-VERIFY_OUTPUT=$("$VERIFIER" auditor-pack-verify --zip "$AUDITOR_PACK")
+VERIFY_OUTPUT=$(run_verifier auditor-pack-verify --zip "$AUDITOR_PACK")
 OK_VALUE=$(echo "$VERIFY_OUTPUT" | grep -o '"ok": *[a-z]*' | head -1 | grep -o 'true\|false')
 
 if [ "$OK_VALUE" != "true" ]; then
@@ -79,7 +81,7 @@ echo "" >&2
 # Step 3: Display GC Summary
 # -----------------------------------------------------------------------------
 echo "Step 3: GC Summary..." >&2
-"$VERIFIER" gc-summary --transcript "$FIXTURE"
+run_verifier gc-summary --transcript "$FIXTURE"
 echo "" >&2
 
 echo "==============================================================================" >&2

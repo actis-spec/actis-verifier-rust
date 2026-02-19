@@ -20,7 +20,9 @@ set -e
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../../../.." && pwd)"
-VERIFIER="$REPO_ROOT/bin/pact-verifier.mjs"
+# Always use repo verifier (node + path) for determinism
+VERIFIER_BIN="$REPO_ROOT/bin/pact-verifier.mjs"
+run_verifier() { node "$VERIFIER_BIN" "$@"; }
 
 # Ensure verifier and prophet are built (self-healing for clean clone)
 # shellcheck source=../../scripts/ensure_builds.sh
@@ -146,7 +148,7 @@ echo "--------------------------------------------------------------------------
 
 # Capture output and exit code
 set +e
-VERIFY_OUTPUT=$("$VERIFIER" auditor-pack-verify --zip "$TAMPERED_PACK" 2>&1)
+VERIFY_OUTPUT=$(run_verifier auditor-pack-verify --zip "$TAMPERED_PACK" 2>&1)
 VERIFY_EXIT=$?
 set -e
 
