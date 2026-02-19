@@ -12,7 +12,7 @@
 | **Evidence** | Verification is authoritative for pack integrity and responsibility | Snapshot is **derived, not evidence**; does not change or verify the pack |
 | **Registry** | Not required | Not required for recompute; registry only for **issuing** anchors |
 
-## What project Boxer was made for
+## What Boxer is for (Pact Identity & Intelligence)
 
 - **Pact Identity Layer:** Bind signing keys to real-world identity (KYB, credentials, platform verification, OIDC, service account) without storing that identity in the pack. Evidence stays sealed; identity is a separate, derived layer.
 - **Design partner demos:** Art Acquisition (subjectivity, credentialed experts) and Autonomous API Procurement (enterprise identity, usable today). Demos are offline when using precomputed snapshots.

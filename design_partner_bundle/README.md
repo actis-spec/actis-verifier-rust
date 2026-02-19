@@ -1,12 +1,14 @@
 # Pact Design Partner Bundle
 
-Self-contained bundle for GC/insurer review of Pact verification artifacts.
+**Pact** is the constitutional trust layer for autonomous agent transactions: it generates cryptographic evidence, assigns responsibility, and produces insurer-grade risk signals — all offline-verifiable.
+
+Self-contained bundle for GC/insurer review of Pact verification artifacts (five layers: Core, Identity, Evidence, Settlement Integration, Intelligence).
 
 ---
 
 ## 5-minute runbook (offline demo)
 
-From a **fresh clone**, run from **repo root**:
+Requires **jq** (macOS: `brew install jq`; Linux: `sudo apt-get install jq`). From a **fresh clone**, run from **repo root**:
 
 ```bash
 pnpm install

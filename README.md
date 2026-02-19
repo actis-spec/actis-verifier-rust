@@ -1,6 +1,8 @@
 # Pact Protocol
 
-Pact is an evidence and verification standard for agent transactions.
+**Pact is the constitutional trust layer for autonomous agent transactions: it generates cryptographic evidence, assigns responsibility, and produces insurer-grade risk signals — all offline-verifiable.**
+
+**Pact One (standard release):** [docs/PUBLISHING_PACT_ONE.md](docs/PUBLISHING_PACT_ONE.md) — one-sentence definition, five layers, frozen surfaces, two-command proof, and compatibility in one place.
 
 It defines how negotiation and settlement outcomes are recorded, sealed, and judged so that disputes can be resolved from evidence alone, without trusting any agent, provider, or runtime.
 

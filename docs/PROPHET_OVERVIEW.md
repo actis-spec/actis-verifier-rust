@@ -1,12 +1,12 @@
-# Project Prophet – Overview & Release Notes
+# Prophet — Pact Intelligence (Actuarial Layer)
 
-Concise overview of Prophet for release notes and partner communication.
+Overview of Prophet as part of Pact’s Intelligence layer: derived actuarial outcome distributions from evidence.
 
 ---
 
 ## What is Prophet?
 
-**Prophet** turns Pact transcripts into **actuarial outcome distributions**—answers like “how often does this agent succeed vs. policy-abort vs. timeout?”—for underwriting, pricing, and risk reporting. In plain terms: you get **per-agent, per-context** outcome probabilities (e.g. SUCCESS, POLICY_ABORT, TIMEOUT, DISPUTE) derived from the same signed evidence as the rest of the pack.
+**Prophet** (Pact Intelligence layer) turns Pact transcripts into **actuarial outcome distributions**—answers like “how often does this agent succeed vs. policy-abort vs. timeout?”—for underwriting, pricing, and risk reporting. In plain terms: you get **per-agent, per-context** outcome probabilities (e.g. SUCCESS, POLICY_ABORT, TIMEOUT, DISPUTE) derived from the same signed evidence as the rest of the pack.
 
 - **Deterministic and replayable:** Same transcript + constitution → same snapshot; no runtime config, randomness, or network in core paths.
 - **Offline-verifiable:** Auditor packs can include a Prophet snapshot (`derived/prophet_snapshot_v1.json`); the verifier validates schema, constitution/spec version compatibility, and optional snapshot hash.

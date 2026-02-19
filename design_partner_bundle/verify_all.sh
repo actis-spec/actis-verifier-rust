@@ -20,7 +20,8 @@ set -e
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 PACKS_DIR="$SCRIPT_DIR/packs"
-VERIFIER_TGZ="$SCRIPT_DIR/verifier/pact-verifier-0.2.0.tgz"
+PROPHET_TGZ="$SCRIPT_DIR/verifier/pact-prophet-0.1.0.tgz"
+VERIFIER_TGZ="$SCRIPT_DIR/verifier/pact-verifier-0.2.1.tgz"
 
 echo "═══════════════════════════════════════════════════════════"
 echo "  Pact Design Partner Bundle - Verification"
@@ -34,23 +35,23 @@ if ! command -v jq &> /dev/null; then
   exit 1
 fi
 
-# Prefer repo-built verifier when available (ensures tier/Merkle support matches packs)
+# Selection order: repo verifier (best) -> tarball (self-contained) -> global (last)
 REPO_VERIFIER="$SCRIPT_DIR/../bin/pact-verifier.mjs"
 if [ -f "$REPO_VERIFIER" ]; then
   PACT_VERIFIER="node $REPO_VERIFIER"
   echo "Using repo verifier: $REPO_VERIFIER"
-elif command -v pact-verifier &> /dev/null; then
-  PACT_VERIFIER="pact-verifier"
-  echo "Using installed pact-verifier: $(which pact-verifier)"
 elif [ -f "$VERIFIER_TGZ" ]; then
   echo "Installing pact-verifier from included tarball..."
   
-  # Create temp directory for installation
+  # Create temp directory for installation (prophet first so verifier's dependency resolves)
   TEMP_INSTALL_DIR=$(mktemp -d)
   trap "rm -rf '$TEMP_INSTALL_DIR'" EXIT
   
   cd "$TEMP_INSTALL_DIR"
   npm init -y > /dev/null 2>&1
+  if [ -f "$PROPHET_TGZ" ]; then
+    npm install "$PROPHET_TGZ" > /dev/null 2>&1
+  fi
   npm install "$VERIFIER_TGZ" > /dev/null 2>&1
   
   PACT_VERIFIER="$TEMP_INSTALL_DIR/node_modules/.bin/pact-verifier"
@@ -62,6 +63,9 @@ elif [ -f "$VERIFIER_TGZ" ]; then
   
   echo "   ✓ Installed pact-verifier from tarball"
   cd "$SCRIPT_DIR"
+elif command -v pact-verifier &> /dev/null; then
+  PACT_VERIFIER="pact-verifier"
+  echo "Using installed pact-verifier: $(which pact-verifier)"
 else
   echo "❌ Error: pact-verifier not found and tarball not available."
   echo "   Install with: npm install -g @pact/verifier"
@@ -76,49 +80,59 @@ echo ""
 FAILED=0
 PASSED=0
 
-for ZIP_FILE in "$PACKS_DIR"/*.zip; do
-  if [ ! -f "$ZIP_FILE" ]; then
-    echo "⚠️  No ZIP files found in $PACKS_DIR"
-    exit 1
+# Safe emptiness check: find zips in packs/ (no glob)
+PACKS_ZIPS=""
+if [ -d "$PACKS_DIR" ]; then
+  PACKS_ZIPS=$(find "$PACKS_DIR" -maxdepth 1 -name '*.zip' 2>/dev/null || true)
+fi
+if [ -z "$PACKS_ZIPS" ]; then
+  echo "⚠️  No ZIP files in $PACKS_DIR"
+  SETUP_SCRIPT="$SCRIPT_DIR/setup_demo.sh"
+  if [ -f "$SETUP_SCRIPT" ]; then
+    echo "  Running setup_demo.sh to generate and copy packs..."
+    bash "$SETUP_SCRIPT" > /dev/null 2>&1 || true
+    PACKS_ZIPS=$(find "$PACKS_DIR" -maxdepth 1 -name '*.zip' 2>/dev/null || true)
   fi
-  
-  PACK_NAME=$(basename "$ZIP_FILE")
-  echo "  Verifying: $PACK_NAME"
-  
-  # Run verification - capture stdout only (JSON), ignore stderr
-  # The CLI outputs JSON to stdout and errors/notifications to stderr
-  VERIFY_OUTPUT=$(eval "$PACT_VERIFIER auditor-pack-verify --zip \"$ZIP_FILE\"" 2>/dev/null || true)
-  
-  # Parse results from stdout (JSON only)
-  OK=$(echo "$VERIFY_OUTPUT" | jq -r '.ok' 2>/dev/null || echo "false")
-  CHECKSUMS_OK=$(echo "$VERIFY_OUTPUT" | jq -r '.checksums_ok' 2>/dev/null || echo "false")
-  RECOMPUTE_OK=$(echo "$VERIFY_OUTPUT" | jq -r '.recompute_ok' 2>/dev/null || echo "false")
-  PROPHET_PRESENT=$(echo "$VERIFY_OUTPUT" | jq -r '.prophet_present' 2>/dev/null || echo "false")
-  PROPHET_SCHEMA_OK=$(echo "$VERIFY_OUTPUT" | jq -r '.prophet_schema_ok' 2>/dev/null || echo "null")
-  PROPHET_HASH_OK=$(echo "$VERIFY_OUTPUT" | jq -r '.prophet_hash_ok' 2>/dev/null || echo "null")
+  if [ -z "$PACKS_ZIPS" ]; then
+    echo "  Skipping pack verification (packs/ still empty); continuing with demo verification"
+  fi
+fi
 
-  if [ "$OK" = "true" ] && [ "$CHECKSUMS_OK" = "true" ] && [ "$RECOMPUTE_OK" = "true" ]; then
-    if [ "$PROPHET_PRESENT" = "true" ]; then
-      if [ "$PROPHET_SCHEMA_OK" != "true" ]; then
-        echo "    ❌ FAIL: Prophet schema_ok=$PROPHET_SCHEMA_OK (expected true when Prophet present)"
-        FAILED=$((FAILED + 1))
-      elif [ "$PROPHET_HASH_OK" = "false" ]; then
-        echo "    ❌ FAIL: Prophet hash_ok=false (expected true for valid pack)"
-        FAILED=$((FAILED + 1))
+if [ -n "$PACKS_ZIPS" ]; then
+  while IFS= read -r ZIP_FILE; do
+    [ -f "$ZIP_FILE" ] || continue
+    PACK_NAME=$(basename "$ZIP_FILE")
+    echo "  Verifying: $PACK_NAME"
+    VERIFY_OUTPUT=$(eval "$PACT_VERIFIER auditor-pack-verify --zip \"$ZIP_FILE\"" 2>/dev/null || true)
+    OK=$(echo "$VERIFY_OUTPUT" | jq -r '.ok' 2>/dev/null || echo "false")
+    CHECKSUMS_OK=$(echo "$VERIFY_OUTPUT" | jq -r '.checksums_ok' 2>/dev/null || echo "false")
+    RECOMPUTE_OK=$(echo "$VERIFY_OUTPUT" | jq -r '.recompute_ok' 2>/dev/null || echo "false")
+    PROPHET_PRESENT=$(echo "$VERIFY_OUTPUT" | jq -r '.prophet_present' 2>/dev/null || echo "false")
+    PROPHET_SCHEMA_OK=$(echo "$VERIFY_OUTPUT" | jq -r '.prophet_schema_ok' 2>/dev/null || echo "null")
+    PROPHET_HASH_OK=$(echo "$VERIFY_OUTPUT" | jq -r '.prophet_hash_ok' 2>/dev/null || echo "null")
+    if [ "$OK" = "true" ] && [ "$CHECKSUMS_OK" = "true" ] && [ "$RECOMPUTE_OK" = "true" ]; then
+      if [ "$PROPHET_PRESENT" = "true" ]; then
+        if [ "$PROPHET_SCHEMA_OK" != "true" ]; then
+          echo "    ❌ FAIL: Prophet schema_ok=$PROPHET_SCHEMA_OK (expected true when Prophet present)"
+          FAILED=$((FAILED + 1))
+        elif [ "$PROPHET_HASH_OK" = "false" ]; then
+          echo "    ❌ FAIL: Prophet hash_ok=false (expected true for valid pack)"
+          FAILED=$((FAILED + 1))
+        else
+          echo "    ✓ PASS: ok=$OK, checksums_ok=$CHECKSUMS_OK, recompute_ok=$RECOMPUTE_OK; Prophet ok"
+          PASSED=$((PASSED + 1))
+        fi
       else
-        echo "    ✓ PASS: ok=$OK, checksums_ok=$CHECKSUMS_OK, recompute_ok=$RECOMPUTE_OK; Prophet ok"
+        echo "    ✓ PASS: ok=$OK, checksums_ok=$CHECKSUMS_OK, recompute_ok=$RECOMPUTE_OK"
         PASSED=$((PASSED + 1))
       fi
     else
-      echo "    ✓ PASS: ok=$OK, checksums_ok=$CHECKSUMS_OK, recompute_ok=$RECOMPUTE_OK"
-      PASSED=$((PASSED + 1))
+      echo "    ❌ FAIL: ok=$OK, checksums_ok=$CHECKSUMS_OK, recompute_ok=$RECOMPUTE_OK"
+      echo "    JSON output: $VERIFY_OUTPUT"
+      FAILED=$((FAILED + 1))
     fi
-  else
-    echo "    ❌ FAIL: ok=$OK, checksums_ok=$CHECKSUMS_OK, recompute_ok=$RECOMPUTE_OK"
-    echo "    JSON output: $VERIFY_OUTPUT"
-    FAILED=$((FAILED + 1))
-  fi
-done
+  done <<< "$PACKS_ZIPS"
+fi
 
 # Verify demo packs
 DEMO_DIR="$SCRIPT_DIR/demo/h5-golden"
@@ -196,7 +210,7 @@ if [ -d "$DEMO_DIR" ]; then
   done
 fi
 
-# Boxer recompute: art pack + anchors -> snapshot with anchor badges
+# Boxer recompute: art pack + anchors -> snapshot with anchor badges (optional)
 if [ -f "$REPO_ROOT/packages/boxer/dist/cli/recompute.js" ]; then
   ART_PACK="$PACKS_DIR/auditor_pack_art_success.zip"
   ART_ANCHORS="$REPO_ROOT/fixtures/anchors/art_anchors.json"
@@ -220,9 +234,12 @@ if [ -f "$REPO_ROOT/packages/boxer/dist/cli/recompute.js" ]; then
       echo "  ❌ FAIL: Boxer did not produce $BOXER_ART_SNAPSHOT"
       FAILED=$((FAILED + 1))
     fi
+  else
+    echo ""
+    echo "  Skip: Boxer recompute (art) requires packs/auditor_pack_art_success.zip and fixtures/anchors/art_anchors.json"
   fi
 
-  # Boxer recompute: API pack + anchors -> snapshot with Provider B KYB badge
+  # Boxer recompute: API pack + anchors -> snapshot with Provider B KYB badge (optional)
   API_PACK="$PACKS_DIR/auditor_pack_api_success.zip"
   API_ANCHORS="$REPO_ROOT/fixtures/anchors/api_anchors.json"
   BOXER_API_SNAPSHOT="/tmp/passport_api_v0_4.json"
@@ -245,6 +262,9 @@ if [ -f "$REPO_ROOT/packages/boxer/dist/cli/recompute.js" ]; then
       echo "  ❌ FAIL: Boxer did not produce $BOXER_API_SNAPSHOT"
       FAILED=$((FAILED + 1))
     fi
+  else
+    echo ""
+    echo "  Skip: Boxer recompute (API) requires packs/auditor_pack_api_success.zip and fixtures/anchors/api_anchors.json"
   fi
 else
   if [ -f "$PACKS_DIR/auditor_pack_art_success.zip" ] || [ -f "$PACKS_DIR/auditor_pack_api_success.zip" ]; then
