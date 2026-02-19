@@ -1,14 +1,18 @@
 /**
  * Demos tab: 4 demo cards loading from /demo-packs/*.zip (single canonical place).
  * Shows stale-demo banner when loaded pack has constitution mismatch; no verification logic changes.
+ * Treats non-200 or text/html response as missing demo packs; shows banner and per-card READY/MISSING status.
  */
 
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { badgeToneToCssClass, getOutcomeBadgeStyle } from '../lib/badgeSemantics';
-import { DEMO_PACKS, loadDemoPack, type LoadDemoPackResult } from '../lib/demoPacks';
+import { checkDemoPackAvailable, DEMO_PACKS, loadDemoPack, type LoadDemoPackResult } from '../lib/demoPacks';
 import type { AuditorPackData } from '../types';
 
 const REFRESH_CMD = 'pnpm evidence-viewer:demo-packs';
+const DEMO_PACKS_MISSING_MSG = 'Demo packs not found. Run: pnpm evidence-viewer:demo-packs';
+
+type PackAvailability = 'pending' | 'ready' | 'missing';
 
 type CardLoadStatus = 'idle' | 'loaded' | 'stale' | 'missing' | 'error';
 
@@ -48,6 +52,24 @@ export default function DemoCards({
 }: DemoCardsProps) {
   const [loadingCardId, setLoadingCardId] = useState<string | null>(null);
   const [cardError, setCardError] = useState<Record<string, { reason: 'missing' | 'error'; message?: string }>>({});
+  const [demoPacksMissing, setDemoPacksMissing] = useState(false);
+  const [packStatus, setPackStatus] = useState<Record<string, PackAvailability>>({});
+
+  const baseUrl = (import.meta.env.BASE_URL || '/').replace(/\/$/, '') || '';
+
+  useEffect(() => {
+    let cancelled = false;
+    DEMO_PACKS.forEach((meta) => {
+      checkDemoPackAvailable(meta.urlPath, baseUrl).then((ok) => {
+        if (!cancelled) {
+          setPackStatus((prev) => ({ ...prev, [meta.id]: ok ? 'ready' : 'missing' }));
+        }
+      });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [baseUrl]);
 
   const clearCardError = useCallback((demoId: string) => {
     setCardError((prev) => {
@@ -57,8 +79,6 @@ export default function DemoCards({
     });
   }, []);
   const [copiedRefreshCmd, setCopiedRefreshCmd] = useState(false);
-
-  const baseUrl = (import.meta.env.BASE_URL || '/').replace(/\/$/, '') || '';
 
   const loadDemo = useCallback(
     async (demoId: string) => {
@@ -78,6 +98,7 @@ export default function DemoCards({
         return;
       }
       if (result.reason === 'missing') {
+        setDemoPacksMissing(true);
         setCardError((prev) => ({ ...prev, [demoId]: { reason: 'missing' } }));
         return;
       }
@@ -102,6 +123,11 @@ export default function DemoCards({
       {demoStale && (
         <div className="demo-cards-stale-banner" role="alert">
           Stale demo pack. Regenerate demos.
+        </div>
+      )}
+      {demoPacksMissing && (
+        <div className="demo-cards-missing-banner" role="alert">
+          {DEMO_PACKS_MISSING_MSG}
         </div>
       )}
 
@@ -130,11 +156,14 @@ export default function DemoCards({
               <p className="demo-card-source" title={meta.urlPath}>
                 Source: {meta.urlPath}
               </p>
+              <p className="demo-card-availability">
+                Status: {packStatus[meta.id] === 'ready' ? 'READY' : packStatus[meta.id] === 'missing' ? 'MISSING' : '…'}
+              </p>
               <div className="demo-card-actions">
                 <button
                   type="button"
                   className="demo-card-load-btn"
-                  onClick={() => loadDemo(meta.id)}
+                  onClick={() => (demoPacksMissing ? copyRefreshCmd() : loadDemo(meta.id))}
                   disabled={isLoading || demoStale || isThisLoading}
                 >
                   {isThisLoading ? (
@@ -142,6 +171,8 @@ export default function DemoCards({
                       <span className="demo-card-spinner" aria-hidden />
                       Loading…
                     </>
+                  ) : demoPacksMissing ? (
+                    'Copy refresh command'
                   ) : (
                     'Load demo'
                   )}

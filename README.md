@@ -72,6 +72,11 @@ That separation is the entire point.
 
 ```bash
 pnpm install --frozen-lockfile
+```
+
+If `pnpm install` warns about failing to create the `pact-verifier` bin (e.g. chmod), the verifier `dist` isn’t built at install time. Build the verifier for the CLI bin: `pnpm verifier:build`. Not fatal.
+
+```bash
 pnpm release:gate
 bash demo/h5-golden/run_all.sh
 bash design_partner_bundle/verify_all.sh

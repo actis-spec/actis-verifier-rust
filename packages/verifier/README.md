@@ -278,7 +278,9 @@ Auditor packs are forward-compatible within a major version.
 
 When developing in the Pact monorepo:
 
-### Build
+### Build (verifier for CLI bin)
+
+The package declares a `pact-verifier` bin at `dist/bin/pact-verifier.js`. That file is only created when you run the build. If `pnpm install` warns about failing to create the bin (e.g. chmod), run the build once: `pnpm verifier:build` (or `pnpm build` from this package). We do not run a postinstall build by default (it’s heavy).
 
 ```bash
 # From monorepo root

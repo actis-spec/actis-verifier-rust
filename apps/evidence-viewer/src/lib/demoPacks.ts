@@ -91,16 +91,18 @@ export async function loadDemoPack(
     };
   }
 
-  if (res.status === 404) {
-    return { ok: false, reason: "missing" };
-  }
-
   if (!res.ok) {
+    if (res.status === 404) return { ok: false, reason: "missing" };
     return {
       ok: false,
       reason: "error",
       message: `HTTP ${res.status}`,
     };
+  }
+
+  const contentType = res.headers.get("content-type")?.toLowerCase() ?? "";
+  if (contentType.includes("text/html")) {
+    return { ok: false, reason: "missing" };
   }
 
   let buffer: ArrayBuffer;
@@ -132,4 +134,19 @@ export async function loadDemoPack(
 /** Resolve full URL for Copy URL (includes base path). */
 export function getDemoPackUrl(meta: DemoPackMeta, baseUrl: string): string {
   return (baseUrl + meta.urlPath).replace(/\/+/g, "/");
+}
+
+/**
+ * Lightweight HEAD check: returns true if the pack URL exists and is not an HTML fallback.
+ */
+export async function checkDemoPackAvailable(urlPath: string, baseUrl: string): Promise<boolean> {
+  const url = (baseUrl + urlPath).replace(/\/+/g, "/");
+  try {
+    const res = await fetch(url, { method: "HEAD" });
+    if (!res.ok) return false;
+    const ct = res.headers.get("content-type")?.toLowerCase() ?? "";
+    return !ct.includes("text/html");
+  } catch {
+    return false;
+  }
 }
