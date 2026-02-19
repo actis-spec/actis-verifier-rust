@@ -79,6 +79,8 @@ echo ""
 
 FAILED=0
 PASSED=0
+REGENERATED=${REGENERATED:-0}
+STALE_DEMO=0
 
 # Safe emptiness check: find zips in packs/ (no glob)
 PACKS_ZIPS=""
@@ -160,17 +162,16 @@ if [ -d "$DEMO_DIR" ]; then
       PACK_NAME=$(basename "$ZIP_FILE")
       echo "  Verifying demo/$SCENARIO_NAME: $PACK_NAME"
       
-      # Run verification - capture stdout only (JSON), ignore stderr
-      # The CLI outputs JSON to stdout and errors/notifications to stderr
-      VERIFY_OUTPUT=$(eval "$PACT_VERIFIER auditor-pack-verify --zip \"$ZIP_FILE\"" 2>/dev/null || true)
+      # Run verification - capture stdout and stderr (stderr has e.g. "Corrupted zip" errors)
+      VERIFY_OUTPUT=$(eval "$PACT_VERIFIER auditor-pack-verify --zip \"$ZIP_FILE\"" 2>&1 || true)
       
-      # Parse results from stdout (JSON only)
-      OK=$(echo "$VERIFY_OUTPUT" | jq -r '.ok' 2>/dev/null || echo "false")
-      CHECKSUMS_OK=$(echo "$VERIFY_OUTPUT" | jq -r '.checksums_ok' 2>/dev/null || echo "false")
-      RECOMPUTE_OK=$(echo "$VERIFY_OUTPUT" | jq -r '.recompute_ok' 2>/dev/null || echo "false")
-      PROPHET_PRESENT=$(echo "$VERIFY_OUTPUT" | jq -r '.prophet_present' 2>/dev/null || echo "false")
-      PROPHET_SCHEMA_OK=$(echo "$VERIFY_OUTPUT" | jq -r '.prophet_schema_ok' 2>/dev/null || echo "null")
-      PROPHET_HASH_OK=$(echo "$VERIFY_OUTPUT" | jq -r '.prophet_hash_ok' 2>/dev/null || echo "null")
+      # Parse results (first JSON in output; stderr may be appended after)
+      OK=$(echo "$VERIFY_OUTPUT" | jq -r '.ok' 2>/dev/null | head -1 || echo "false")
+      CHECKSUMS_OK=$(echo "$VERIFY_OUTPUT" | jq -r '.checksums_ok' 2>/dev/null | head -1 || echo "false")
+      RECOMPUTE_OK=$(echo "$VERIFY_OUTPUT" | jq -r '.recompute_ok' 2>/dev/null | head -1 || echo "false")
+      PROPHET_PRESENT=$(echo "$VERIFY_OUTPUT" | jq -r '.prophet_present' 2>/dev/null | head -1 || echo "false")
+      PROPHET_SCHEMA_OK=$(echo "$VERIFY_OUTPUT" | jq -r '.prophet_schema_ok' 2>/dev/null | head -1 || echo "null")
+      PROPHET_HASH_OK=$(echo "$VERIFY_OUTPUT" | jq -r '.prophet_hash_ok' 2>/dev/null | head -1 || echo "null")
       
       # For tamper scenario, ok=false is expected (tamper detected; Prophet hash mismatch when hash included)
       if [ "$SCENARIO_NAME" = "tamper" ]; then
@@ -208,10 +209,23 @@ if [ -d "$DEMO_DIR" ]; then
           echo "    ❌ FAIL: ok=$OK, checksums_ok=$CHECKSUMS_OK, recompute_ok=$RECOMPUTE_OK"
           echo "    JSON output: $VERIFY_OUTPUT"
           FAILED=$((FAILED + 1))
+          if echo "$VERIFY_OUTPUT" | grep -q "Corrupted zip\|end of central directory"; then
+            STALE_DEMO=1
+          fi
         fi
       fi
     done
   done
+fi
+
+# Auto-rebuild demo once if failures look like stale/corrupted packs
+if [ "$FAILED" -gt 0 ] && [ "$STALE_DEMO" -eq 1 ] && [ "$REGENERATED" -eq 0 ]; then
+  echo ""
+  echo "⚠️  Stale demo packs detected; regenerating from fixtures..."
+  bash "$SCRIPT_DIR/setup_demo.sh" > /dev/null 2>&1 || true
+  echo "  Re-running full verification..."
+  echo ""
+  exec env REGENERATED=1 "$0" "$@"
 fi
 
 # Boxer recompute: art pack + anchors -> snapshot with anchor badges (optional)
