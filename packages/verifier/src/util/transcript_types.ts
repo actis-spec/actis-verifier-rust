@@ -74,6 +74,14 @@ export type TranscriptV4 = {
     audit_tier?: "T1" | "T2" | "T3";
     audit_sla?: string;
   };
+  /** Optional MRM traceability. MUST NOT affect verification or hash computation. */
+  model_context?: {
+    model_id: string;
+    deployment_hash?: string | null;
+    policy_version?: string | null;
+    runtime?: string | null;
+    generated_at?: string | null;
+  };
 };
 
 /**

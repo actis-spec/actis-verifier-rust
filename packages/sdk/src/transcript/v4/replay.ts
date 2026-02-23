@@ -33,6 +33,14 @@ export type TranscriptV4 = {
     audit_tier?: "T1" | "T2" | "T3";
     audit_sla?: string;
   };
+  /** Optional MRM traceability. MUST NOT affect verification or hash computation. */
+  model_context?: {
+    model_id: string;
+    deployment_hash?: string | null;
+    policy_version?: string | null;
+    runtime?: string | null;
+    generated_at?: string | null;
+  };
 };
 
 export type TranscriptRound = {
@@ -104,10 +112,11 @@ function computeRoundHash(round: TranscriptRound): string {
 }
 
 /**
- * Compute transcript hash (excluding final_hash field itself).
+ * Compute transcript hash (excluding final_hash and model_context).
+ * model_context is optional MRM metadata; MUST NOT affect determinism.
  */
 function computeTranscriptHash(transcript: TranscriptV4): string {
-  const { final_hash, ...transcriptWithoutHash } = transcript;
+  const { final_hash, model_context: _mc, ...transcriptWithoutHash } = transcript as TranscriptV4 & { model_context?: unknown };
   const canonical = stableCanonicalize(transcriptWithoutHash);
   return sha256(canonical);
 }
@@ -284,9 +293,8 @@ export async function replayTranscriptV4(transcript: TranscriptV4): Promise<Repl
 
   // Verify failure_event transcript_hash if present
   if (transcript.failure_event) {
-    // Compute transcript hash up to failure point
-    // For MVP, we'll compute hash of transcript excluding failure_event and final_hash
-    const { failure_event, final_hash, ...transcriptUpToFailure } = transcript;
+    // Compute transcript hash up to failure point (excluding failure_event, final_hash, model_context)
+    const { failure_event, final_hash, model_context: _mc, ...transcriptUpToFailure } = transcript as TranscriptV4 & { model_context?: unknown };
     const computedFailureHash = sha256(stableCanonicalize(transcriptUpToFailure));
 
     if (transcript.failure_event.transcript_hash !== computedFailureHash) {

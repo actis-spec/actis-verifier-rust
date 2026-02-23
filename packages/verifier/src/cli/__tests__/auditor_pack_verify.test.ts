@@ -330,6 +330,29 @@ describe("Auditor Pack Verify CLI", () => {
       const report = JSON.parse(readFileSync(reportPath, "utf8"));
       expect(report.ok).toBe(true);
     });
+
+    it("transcript with model_context verifies successfully (auditor-pack + auditor-pack-verify)", async () => {
+      const transcriptPath = join(repoRoot, "fixtures/success/SUCCESS-001-simple.json");
+      const transcript = JSON.parse(readFileSync(transcriptPath, "utf8"));
+      const withModelContext = { ...transcript, model_context: { model_id: "agent-v2.3.1", deployment_hash: "abc123", runtime: "fin-agent-runtime" } };
+      const transcriptWithMcPath = join(tempDir, "transcript_with_model_context.json");
+      writeFileSync(transcriptWithMcPath, JSON.stringify(withModelContext, null, 2));
+
+      const zipPath = join(tempDir, "pack_with_model_context.zip");
+      const packResult = runAuditorPack(["--transcript", transcriptWithMcPath, "--out", zipPath]);
+      expect(packResult.exitCode).toBe(0);
+      expect(existsSync(zipPath)).toBe(true);
+
+      const verifyResult = runAuditorPackVerify(["--zip", zipPath, "--allow-nonstandard"]);
+      expect(verifyResult.exitCode).toBe(0);
+      const report = JSON.parse(verifyResult.stdout);
+      expect(report.ok).toBe(true);
+      expect(report.recompute_ok).toBe(true);
+
+      const zip = await JSZip.loadAsync(readFileSync(zipPath));
+      const packedTranscript = JSON.parse(await zip.file("input/transcript.json")!.async("string"));
+      expect(packedTranscript.model_context).toEqual({ model_id: "agent-v2.3.1", deployment_hash: "abc123", runtime: "fin-agent-runtime" });
+    });
   });
 
   describe("Tampered pack detection", () => {

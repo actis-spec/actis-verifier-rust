@@ -108,4 +108,23 @@ describe("v4 Transcript Replay", () => {
       expect(transcript.rounds[2].previous_round_hash).toBe(transcript.rounds[1].round_hash);
     });
   });
+
+  describe("model_context (optional MRM metadata)", () => {
+    it("transcript with model_context verifies successfully (replay ignores it for hash)", async () => {
+      const transcript = loadFixture("fixtures/success/SUCCESS-001-simple.json");
+      const withModelContext = { ...transcript, model_context: { model_id: "agent-v2.3.1", deployment_hash: "abc123" } };
+      const result = await replayTranscriptV4(withModelContext);
+      expect(result.integrity_status).toBe("VALID");
+      expect(result.ok).toBe(true);
+      expect(result.errors).toHaveLength(0);
+    });
+
+    it("transcript without model_context verifies successfully (backward compat)", async () => {
+      const transcript = loadFixture("fixtures/success/SUCCESS-001-simple.json");
+      expect(transcript.model_context).toBeUndefined();
+      const result = await replayTranscriptV4(transcript);
+      expect(result.integrity_status).toBe("VALID");
+      expect(result.ok).toBe(true);
+    });
+  });
 });

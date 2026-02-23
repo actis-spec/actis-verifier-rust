@@ -9,6 +9,7 @@ import { stableCanonicalize } from "../../protocol/canonical";
 
 /**
  * Create a new v4 transcript.
+ * model_context is optional MRM traceability; MUST NOT affect transcript_id or hash computation.
  */
 export function createTranscriptV4(params: {
   intent_id: string;
@@ -17,6 +18,13 @@ export function createTranscriptV4(params: {
   policy_hash: string;
   strategy_hash?: string;
   identity_snapshot_hash?: string;
+  model_context?: {
+    model_id: string;
+    deployment_hash?: string | null;
+    policy_version?: string | null;
+    runtime?: string | null;
+    generated_at?: string | null;
+  };
 }): TranscriptV4 {
   const transcript: Omit<TranscriptV4, "transcript_id" | "transcript_version"> = {
     intent_id: params.intent_id,
@@ -29,7 +37,7 @@ export function createTranscriptV4(params: {
     arbiter_decision_ref: null,
   };
 
-  // Compute transcript ID from canonical hash
+  // Compute transcript ID from canonical hash (model_context excluded; does not affect identity)
   const canonical = stableCanonicalize(transcript);
   const hash = crypto.createHash("sha256").update(canonical, "utf8").digest("hex");
   const transcript_id = `transcript-${hash}`;
@@ -38,6 +46,7 @@ export function createTranscriptV4(params: {
     transcript_version: "pact-transcript/4.0",
     transcript_id,
     ...transcript,
+    ...(params.model_context != null ? { model_context: params.model_context } : {}),
   };
 }
 

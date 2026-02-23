@@ -93,6 +93,36 @@
           "description": "Contention window in milliseconds. Claim window for exclusivity. Used for multi-agent contention resolution (see PACT_CONSTITUTION_V1.md Section 6)."
         }
       }
+    },
+    "model_context": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Optional MRM traceability: which agent/model build made the decision. MUST NOT affect deterministic replay or hash computation.",
+      "required": ["model_id"],
+      "properties": {
+        "model_id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Agent/model identifier (e.g. 'agent-v2.3.1')."
+        },
+        "deployment_hash": {
+          "type": ["string", "null"],
+          "description": "Build/deployment hash (e.g. git SHA). Optional."
+        },
+        "policy_version": {
+          "type": ["string", "null"],
+          "description": "Human label for policy version. policy_hash remains authoritative. Optional."
+        },
+        "runtime": {
+          "type": ["string", "null"],
+          "description": "Runtime identifier (e.g. 'fin-agent-runtime'). Optional."
+        },
+        "generated_at": {
+          "type": ["string", "null"],
+          "format": "date-time",
+          "description": "Optional ISO timestamp. MUST NOT be used for determinism checks."
+        }
+      }
     }
   },
   "$defs": {

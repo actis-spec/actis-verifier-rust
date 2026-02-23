@@ -16,13 +16,14 @@ export type TranscriptHashMode = "full" | "failure_event";
  *   The payload is non-self-referential: failure_event (and thus failure_event.transcript_hash) is
  *   excluded so the hash does not depend on the claimed value.
  * Same canonicalization everywhere (CLI, Viewer, fixture generator).
+ * model_context is excluded from hash (optional MRM metadata; MUST NOT affect determinism).
  */
 export function getTranscriptHashCanonical(transcript: TranscriptV4, mode: TranscriptHashMode): string {
   if (mode === "full") {
-    const { final_hash: _fh, ...rest } = transcript;
+    const { final_hash: _fh, model_context: _mc, ...rest } = transcript as TranscriptV4 & { model_context?: unknown };
     return stableCanonicalize(rest);
   }
-  const { failure_event: _fe, final_hash: _fh, ...transcriptUpToFailure } = transcript;
+  const { failure_event: _fe, final_hash: _fh, model_context: _mc, ...transcriptUpToFailure } = transcript as TranscriptV4 & { model_context?: unknown };
   return stableCanonicalize(transcriptUpToFailure);
 }
 
