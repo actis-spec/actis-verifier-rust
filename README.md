@@ -2,7 +2,7 @@
 
 **Pact is the constitutional trust layer for autonomous agent transactions: it generates cryptographic evidence, assigns responsibility, and produces insurer-grade risk signals — all offline-verifiable.**
 
-**Pact One (standard release):** [docs/PUBLISHING_PACT_ONE.md](docs/PUBLISHING_PACT_ONE.md) — one-sentence definition, five layers, frozen surfaces, two-command proof, and compatibility in one place.
+**Pact One (standard release):** [docs/PUBLISHING_PACT_ONE.md](docs/PUBLISHING_PACT_ONE.md) — one-sentence definition, five layers, frozen surfaces, two-command proof, and compatibility in one place. **Examiners / compliance:** [docs/OCC_MODEL_RISK_MAPPING.md](docs/OCC_MODEL_RISK_MAPPING.md) — how Pact evidence maps to OCC 2011-12A Model Risk Management expectations.
 
 It defines how negotiation and settlement outcomes are recorded, sealed, and judged so that disputes can be resolved from evidence alone, without trusting any agent, provider, or runtime.
 
@@ -80,7 +80,7 @@ If `pnpm install` warns about failing to create the `pact-verifier` bin (e.g. ch
 
 ```bash
 pnpm release:gate
-bash demo/h5-golden/run_all.sh
+bash design_partner_bundle/demo/h5-golden/run_all.sh
 bash design_partner_bundle/verify_all.sh
 ```
 
