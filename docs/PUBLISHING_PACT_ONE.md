@@ -35,6 +35,7 @@ New versions only via new identifiers (e.g. v5, dbl/3.0, prophet_snapshot_v2).
 
 ## References
 
+- [OCC_MODEL_RISK_MAPPING.md](OCC_MODEL_RISK_MAPPING.md) — Mapping of Pact One artifacts to OCC 2011-12A Model Risk Management expectations (governance, validation, monitoring, change control).
 - [PACT_COMPATIBILITY_SPEC_v0_1.md](PACT_COMPATIBILITY_SPEC_v0_1.md) — What “Pact-Compatible” means (minimal, testable).
 - [PACT_SEAL_STANDARD_v0_1.md](PACT_SEAL_STANDARD_v0_1.md) — Compliance checklist, Seal/badge, versioning.
 - [STABILITY_COMMITMENT.md](STABILITY_COMMITMENT.md) — Governance: Transcript, DBL, Prophet Snapshot, Constitution (no silent mutation).
