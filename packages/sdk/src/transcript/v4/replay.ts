@@ -8,7 +8,7 @@
 import * as crypto from "node:crypto";
 import bs58 from "bs58";
 import nacl from "tweetnacl";
-import { stableCanonicalize } from "../../protocol/canonical";
+import { stableCanonicalize } from "../../util/canonical_pure";
 import { computeInitialHash } from "./genesis";
 
 export type TranscriptV4 = {
@@ -122,6 +122,47 @@ function computeTranscriptHash(transcript: TranscriptV4): string {
 }
 
 /**
+ * Compute the transcript hash exactly as replay verification expects.
+ * Excludes final_hash and model_context; uses stableCanonicalize + SHA-256 hex.
+ */
+export function computeTranscriptHashV4(transcript: TranscriptV4): string {
+  return computeTranscriptHash(transcript);
+}
+
+/**
+ * First 12 characters of a hex string (e.g. for short display or memo).
+ */
+export function shortHash12(hex: string): string {
+  return hex.slice(0, 12);
+}
+
+/**
+ * Compute a pre-settlement transcript hash: same as replay verification hash
+ * but also excludes failure_event and settlement-related metadata (settlement_artifacts,
+ * pre_settlement_hash, settlement_binding). Use this to bind settlement to the transcript
+ * state before any settlement artifacts or binding fields are attached.
+ */
+export function computePreSettlementHashV4(transcript: TranscriptV4): string {
+  const { final_hash, model_context, failure_event, metadata, ...rest } = transcript as TranscriptV4 & {
+    model_context?: unknown;
+    metadata?: Record<string, unknown>;
+  };
+  const metadataWithoutSettlement =
+    metadata != null && typeof metadata === "object"
+      ? (() => {
+          const { settlement_artifacts: _sa, pre_settlement_hash: _ph, settlement_binding: _sb, ...m } = metadata;
+          return m;
+        })()
+      : undefined;
+  const hasMetadataKeys = metadataWithoutSettlement !== undefined && Object.keys(metadataWithoutSettlement).length > 0;
+  const preSettlement = {
+    ...rest,
+    ...(hasMetadataKeys ? { metadata: metadataWithoutSettlement } : {}),
+  };
+  return computeTranscriptHash(preSettlement as TranscriptV4);
+}
+
+/**
  * Compute previous round hash for round 0 (uses intent_id + created_at_ms).
  * This is the canonical genesis hash for v4 transcripts.
  * 
@@ -132,7 +173,7 @@ export { computeInitialHash } from "./genesis";
 /**
  * Verify Ed25519 signature over envelope hash.
  */
-function verifySignature(
+export function verifySignature(
   envelopeHash: string,
   signature: Signature,
   publicKeyB58: string

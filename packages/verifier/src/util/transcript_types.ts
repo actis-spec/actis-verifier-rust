@@ -73,6 +73,12 @@ export type TranscriptV4 = {
     /** Audit tier (informational only; default T1). */
     audit_tier?: "T1" | "T2" | "T3";
     audit_sla?: string;
+    /**
+     * Settlement attempt artifacts (e.g. Noble devnet).
+     * Each item is a canonical settlement artifact; for Noble use kind "noble_evm_settlement".
+     * See @pact/settlement-noble toNobleSettlementArtifactV1 / NobleSettlementArtifactV1.
+     */
+    settlement_artifacts?: unknown[];
   };
   /** Optional MRM traceability. MUST NOT affect verification or hash computation. */
   model_context?: {

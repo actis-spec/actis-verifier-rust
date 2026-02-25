@@ -5,7 +5,7 @@
  */
 
 import * as crypto from "node:crypto";
-import { stableCanonicalize } from "../../protocol/canonical";
+import { stableCanonicalize } from "../../util/canonical_pure";
 import type { TranscriptV4, TranscriptRound, FailureEvent } from "./replay";
 
 export type TranscriptView = "INTERNAL" | "PARTNER" | "AUDITOR";

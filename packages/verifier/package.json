@@ -7,14 +7,24 @@
   "bin": {
     "pact-verifier": "./dist/bin/pact-verifier.js"
   },
+  "main": "dist/index.js",
+  "types": "verifier-api.d.ts",
   "exports": {
+    ".": {
+      "types": "./verifier-api.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
     "./core": "./src/verify_auditor_pack_core.ts",
-    "./constitution": "./resources/CONSTITUTION_v1.md"
+    "./constitution": "./resources/CONSTITUTION_v1.md",
+    "./load_constitution_node": "./src/load_constitution_node.ts"
   },
   "files": [
     "dist",
     "README.md",
     "resources",
+    "verifier-api.d.ts",
+    "src/index.ts",
     "src/verify_auditor_pack_core.ts",
     "src/util/canonical_pure.ts",
     "src/auditor_pack_verify_shared.ts",
@@ -22,8 +32,9 @@
   ],
   "scripts": {
     "pretest": "pnpm --filter @pact/prophet build && pnpm run build",
-    "build": "pnpm run clean && pnpm run build:cli && pnpm run build:bin",
+    "build": "pnpm run clean && pnpm run build:lib && pnpm run build:cli && pnpm run build:bin",
     "clean": "rm -rf dist",
+    "build:lib": "node ../../node_modules/tsup/dist/cli-default.js src/index.ts --format esm --outDir dist --tsconfig tsconfig.json --silent",
     "build:cli": "node ../../node_modules/tsup/dist/cli-default.js src/cli/passport_v1_recompute.ts src/cli/judge_v4.ts src/cli/gc_view.ts src/cli/gc_summary.ts src/cli/insurer_summary.ts src/cli/contention_scan.ts src/cli/auditor_pack.ts src/cli/auditor_pack_verify.ts --format esm --outDir dist/cli --tsconfig tsconfig.json --silent --clean",
     "build:bin": "node ../../node_modules/tsup/dist/cli-default.js src/bin/pact-verifier.ts --format esm --outDir dist/bin --tsconfig tsconfig.json --silent --clean",
     "pack": "npm pack",

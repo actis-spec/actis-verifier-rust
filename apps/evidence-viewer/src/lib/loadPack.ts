@@ -327,5 +327,6 @@ export async function loadPackFromBytes(
     boxerSnapshot: boxerSnapshot ?? undefined,
     prophetArtifact: prophetArtifact ?? undefined,
     prophetSnapshot: prophetSnapshot ?? undefined,
+    rawZipBytes: zipBytes,
   };
 }

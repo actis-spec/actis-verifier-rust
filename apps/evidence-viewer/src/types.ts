@@ -306,6 +306,8 @@ export interface AuditorPackData {
   prophetArtifact?: ProphetArtifact | null;
   /** Prophet snapshot v1 when pack contains derived/prophet_snapshot_v1.json. */
   prophetSnapshot?: ProphetSnapshotV1View | null;
+  /** Raw zip bytes (session only; not persisted). Used for optional Prophet API send. */
+  rawZipBytes?: Uint8Array;
   /** Temporary debug info for INDETERMINATE (which step failed, found files, etc.). */
   integrityDebug?: {
     transcriptFound: boolean;

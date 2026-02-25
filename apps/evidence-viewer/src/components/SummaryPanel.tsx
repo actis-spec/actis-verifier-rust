@@ -1,5 +1,6 @@
 import { useState, useCallback, useMemo } from 'react';
 import type { AuditorPackData, PassportSnapshotView } from '../types';
+import type { ProphetFromPackResponse } from '../lib/prophetApi';
 import {
   getTranscriptId,
   getTimestamp,
@@ -48,6 +49,8 @@ interface SummaryPanelProps {
   packData: AuditorPackData;
   boxerSnapshot?: PassportSnapshotView | null;
   onOpenParty?: (pubkey: string) => void;
+  prophetResult?: ProphetFromPackResponse | null;
+  onOpenEvidenceTab?: () => void;
 }
 
 function CopyChip({ text, label }: { text: string; label?: string }) {
@@ -73,7 +76,7 @@ function CopyChip({ text, label }: { text: string; label?: string }) {
   );
 }
 
-export default function SummaryPanel({ packData, boxerSnapshot, onOpenParty }: SummaryPanelProps) {
+export default function SummaryPanel({ packData, boxerSnapshot, onOpenParty, prophetResult, onOpenEvidenceTab }: SummaryPanelProps) {
   const verdict = getIntegrityVerdict(packData);
   const outcomeInput = getOutcomeInputFromPack(packData);
   const classifiedOutcome = classifyOutcome(outcomeInput);
@@ -245,6 +248,57 @@ export default function SummaryPanel({ packData, boxerSnapshot, onOpenParty }: S
             </div>
           </div>
         </div>
+
+        {/* Prophet Summary card: shown when prophetResult exists (toolbar Send or Evidence Run Prophet).
+            Manual test: Load pack -> Run Prophet in Evidence tab -> switch to Summary tab -> card visible -> click View details → goes to Evidence tab. */}
+        {prophetResult != null && (
+          <div className="summary-section-card summary-prophet-card">
+            <h3 className="summary-section-title">Prophet Summary</h3>
+            <div className="summary-prophet-compact">
+              <div
+                className={
+                  prophetResult.prophet_snapshot_hash_match === true
+                    ? 'prophet-send-hash-status prophet-send-hash-status-ok'
+                    : prophetResult.prophet_snapshot_hash_match === false
+                      ? 'prophet-send-hash-status prophet-send-hash-status-fail'
+                      : 'prophet-send-hash-status prophet-send-hash-status-unknown'
+                }
+                role="status"
+              >
+                {prophetResult.prophet_snapshot_hash_match === true
+                  ? '🟢 Prophet snapshot matches embedded pack (verified)'
+                  : prophetResult.prophet_snapshot_hash_match === false
+                    ? '🔴 Prophet snapshot does NOT match embedded pack'
+                    : '⚪ Prophet snapshot match unknown'}
+              </div>
+              <div className="summary-prophet-row">
+                <span className="summary-field-label">snapshot_quality</span>
+                <span>{prophetResult.prophet_summary?.snapshot_quality ?? '—'}</span>
+              </div>
+              {prophetResult.prophet_summary?.context_quality != null && (
+                <div className="summary-prophet-row">
+                  <span className="summary-field-label">context_quality</span>
+                  <span>{prophetResult.prophet_summary.context_quality}</span>
+                </div>
+              )}
+              {prophetResult.prophet_summary?.quality_gate && (
+                <div className="summary-prophet-row">
+                  <span className="summary-field-label">quality_gate</span>
+                  <span>
+                    passed: [{prophetResult.prophet_summary.quality_gate.passed?.join(', ') ?? ''}]; failed: [{prophetResult.prophet_summary.quality_gate.failed?.join(', ') ?? ''}]
+                  </span>
+                </div>
+              )}
+              {onOpenEvidenceTab && (
+                <div className="summary-prophet-view-details-wrap">
+                  <button type="button" className="viewer-toolbar-btn" onClick={onOpenEvidenceTab}>
+                    View details →
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
 
         {/* Parties: unified cards — Buyer, Provider, Experts, Operational Agents (no duplicates) */}
         <div className="summary-section-card">

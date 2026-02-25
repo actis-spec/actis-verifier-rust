@@ -16,6 +16,7 @@ import {
   buildProphetSnapshotV1,
   canonicalSnapshotString,
   extractNormalizedOutcomesFromTranscriptBundle,
+  mergeNormalizedOutcomeRecordsForSubject,
   NUMERIC_TOLERANCE,
 } from "@pact/prophet";
 import { getTranscriptSigners } from "./util/passport_v1_signers.js";
@@ -126,6 +127,37 @@ export function findConstitutionInZip(zip: JSZip): JSZip.JSZipObject | undefined
   return getConstitutionFile(buildNormalizedFileMap(zip));
 }
 
+/**
+ * Build outcome_events for a single transcript from gcView (same logic as auditor_pack). Pure, no I/O.
+ */
+function buildOutcomeEventsFromGcView(
+  transcript: TranscriptV4,
+  gcView: { executive_summary?: { status?: string } }
+): Record<string, unknown> | null {
+  const status = gcView.executive_summary?.status;
+  if (status !== "COMPLETED") return null;
+  const lastTs = transcript.rounds[transcript.rounds.length - 1]?.timestamp_ms ?? 0;
+  if (transcript.intent_type === "art.acquisition") {
+    return {
+      schema_version: "pact_outcome_events_pack/1.0",
+      transcript_id: transcript.transcript_id,
+      events: [
+        { event_type: "authenticity_confirmed", timestamp_ms: lastTs + 90_000, ref: transcript.transcript_id, subject: "ArtworkX" },
+      ],
+    };
+  }
+  if (transcript.intent_type === "api.procurement") {
+    return {
+      schema_version: "pact_outcome_events_pack/1.0",
+      transcript_id: transcript.transcript_id,
+      events: [
+        { event_type: "delivery_verified", timestamp_ms: lastTs, ref: transcript.transcript_id, subject: "api:weather:nyc" },
+      ],
+    };
+  }
+  return null;
+}
+
 export interface VerifyReport {
   version: string;
   ok: boolean;
@@ -152,6 +184,15 @@ export interface VerifyAuditorPackOptions {
   allowNonstandard?: boolean;
 }
 
+/** Result of verifyAuditorPackFromBytesWithProphet: report plus recomputed Prophet snapshot (when verification reached bundle). */
+export interface VerifyReportWithProphet {
+  report: VerifyReport;
+  /** Recomputed from pack transcript + judgment + outcome_events; null if verification failed before bundle. */
+  prophetSnapshot: ProphetSnapshotV1 | null;
+  /** Hash of canonical snapshot; null when prophetSnapshot is null. */
+  prophetSnapshotHash: string | null;
+}
+
 function canonicalizeConstitution(content: string): string {
   return content
     .replace(/\r\n/g, "\n")
@@ -162,13 +203,15 @@ function canonicalizeConstitution(content: string): string {
 }
 
 /**
- * Verify an auditor pack from raw zip bytes.
- * Produces the same auditor_pack_verify/1.0 result as the CLI.
+ * Internal: verify pack and optionally return recomputed Prophet snapshot.
+ * Returns report plus prophetSnapshot/prophetSnapshotHash when verification reached bundle.
  */
-export async function verifyAuditorPackFromBytes(
+async function verifyAuditorPackFromBytesInternal(
   zipBytes: Uint8Array,
   options: VerifyAuditorPackOptions
-): Promise<VerifyReport> {
+): Promise<VerifyReportWithProphet> {
+  const early = (r: VerifyReport): VerifyReportWithProphet =>
+    ({ report: r, prophetSnapshot: null, prophetSnapshotHash: null });
   const report: VerifyReport = {
     version: PACKAGE_VERSION,
     ok: false,
@@ -181,6 +224,7 @@ export async function verifyAuditorPackFromBytes(
   };
 
   const { sha256Async, standardConstitutionContent, allowNonstandard = false } = options;
+  const canonicalConstitution = canonicalizeConstitution(standardConstitutionContent);
 
   try {
     const zip = await JSZip.loadAsync(zipBytes);
@@ -202,7 +246,7 @@ export async function verifyAuditorPackFromBytes(
       report.mismatches.push(`Missing required files: ${missingFiles.join(", ")}`);
     }
     if (missingFiles.length > 0 || !constitutionFile) {
-      return report;
+      return early(report);
     }
 
     const checksumsFile = getFileByNormalizedName(fileMap, "checksums.sha256")!;
@@ -237,11 +281,11 @@ export async function verifyAuditorPackFromBytes(
     const manifest = JSON.parse(manifestContent);
     if (!manifest.constitution_version) {
       report.mismatches.push("Missing constitution_version in manifest.json");
-      return report;
+      return early(report);
     }
     if (!manifest.constitution_hash) {
       report.mismatches.push("Missing constitution_hash in manifest.json");
-      return report;
+      return early(report);
     }
 
     const packConstitutionContent = await constitutionFile.async("string");
@@ -257,7 +301,7 @@ export async function verifyAuditorPackFromBytes(
         `NON_STANDARD_RULES: constitution hash mismatch (got ${computedConstitutionHash}, expected ${expectedHash})`
       );
       if (!allowNonstandard) {
-        return report;
+        return early(report);
       }
     }
 
@@ -281,7 +325,7 @@ export async function verifyAuditorPackFromBytes(
 
     const sha256AsyncStr: (s: string) => Promise<string> = (s) => sha256Async(s);
     const recomputedGcView = await renderGCView(transcript, {
-      constitutionContent: standardConstitutionContent,
+      constitutionContent: canonicalConstitution,
       sha256Async: sha256AsyncStr,
       prophetSnapshot: packedProphetSnapshot ?? undefined,
     });
@@ -383,13 +427,76 @@ export async function verifyAuditorPackFromBytes(
       );
     }
 
+    let outcomeEventsContent: string | null = null;
     const outcomeEventsFile = getFileByNormalizedName(fileMap, "derived/outcome_events.json");
     if (outcomeEventsFile) {
-      const outcomeEventsContent = await outcomeEventsFile.async("string");
+      outcomeEventsContent = await outcomeEventsFile.async("string");
       const outcomeEventsErr = validateOutcomeEventsPack(outcomeEventsContent);
       if (outcomeEventsErr) {
         recomputeMismatches.push(outcomeEventsErr);
       }
+    }
+
+    // Recomputed Prophet snapshot: use input/transcripts/*.json set when present (Pact One verifiable); else single input/transcript.json.
+    const inputTranscriptsPrefix = "input/transcripts/";
+    const transcriptSetPaths = Array.from(fileMap.keys())
+      .filter((k) => k.startsWith(inputTranscriptsPrefix) && k.endsWith(".json"))
+      .sort();
+
+    let recomputedSnapshot: ProphetSnapshotV1;
+    let recomputedSnapshotHash: string;
+
+    if (transcriptSetPaths.length > 0) {
+      const recordArrays: ReturnType<typeof extractNormalizedOutcomesFromTranscriptBundle>[] = [];
+      const generatedFrom: string[] = [];
+      let firstTranscript: TranscriptV4 | null = null;
+      for (const path of transcriptSetPaths) {
+        const file = fileMap.get(path)!;
+        const content = await file.async("string");
+        const t: TranscriptV4 = JSON.parse(content);
+        if (firstTranscript === null) firstTranscript = t;
+        const gv = await renderGCView(t, {
+          constitutionContent: canonicalConstitution,
+          sha256Async: sha256AsyncStr,
+        });
+        const j = await resolveBlameV1(t, { sha256Async: sha256AsyncStr });
+        const outcomeEvents = buildOutcomeEventsFromGcView(t, gv);
+        const bundle = {
+          transcript: t,
+          judgment: j,
+          outcomeEvents: outcomeEvents ?? null,
+          manifest: { constitution_version: manifest.constitution_version },
+        };
+        recordArrays.push(extractNormalizedOutcomesFromTranscriptBundle(bundle));
+        generatedFrom.push(await sha256Async(content));
+      }
+      const subjectId = getTranscriptSigners(firstTranscript!).sort()[0] ?? "";
+      const merged = mergeNormalizedOutcomeRecordsForSubject(recordArrays, subjectId);
+      recomputedSnapshot = buildProphetSnapshotV1({
+        subject_id: subjectId,
+        records: merged,
+        generated_from: generatedFrom,
+        constitution_version: manifest.constitution_version,
+      });
+      recomputedSnapshotHash = await sha256Async(canonicalSnapshotString(recomputedSnapshot));
+    } else {
+      const transcriptHashForProphet = await sha256Async(transcriptContent);
+      const bundle = {
+        transcript: JSON.parse(transcriptContent),
+        judgment: recomputedJudgment,
+        outcomeEvents: outcomeEventsContent ?? null,
+        manifest: { constitution_version: manifest.constitution_version },
+      };
+      const records = extractNormalizedOutcomesFromTranscriptBundle(bundle);
+      const signers = getTranscriptSigners(transcript).sort();
+      const subjectId = signers[0] ?? "";
+      recomputedSnapshot = buildProphetSnapshotV1({
+        subject_id: subjectId,
+        records,
+        generated_from: [transcriptHashForProphet],
+        constitution_version: manifest.constitution_version,
+      });
+      recomputedSnapshotHash = await sha256Async(canonicalSnapshotString(recomputedSnapshot));
     }
 
     const prophetFile = getFileByNormalizedName(fileMap, "derived/prophet_snapshot_v1.json");
@@ -453,28 +560,6 @@ export async function verifyAuditorPackFromBytes(
           );
         }
 
-        const transcriptHashForProphet = await sha256Async(transcriptContent);
-        let outcomeEventsContent: string | null = null;
-        const outcomeEventsFile = getFileByNormalizedName(fileMap, "derived/outcome_events.json");
-        if (outcomeEventsFile) {
-          outcomeEventsContent = await outcomeEventsFile.async("string");
-        }
-        const bundle = {
-          transcript: JSON.parse(transcriptContent),
-          judgment: recomputedJudgment,
-          outcomeEvents: outcomeEventsContent ?? null,
-          manifest: { constitution_version: manifest.constitution_version },
-        };
-        const records = extractNormalizedOutcomesFromTranscriptBundle(bundle);
-        const signers = getTranscriptSigners(transcript).sort();
-        const subjectId = signers[0] ?? "";
-        const recomputedSnapshot = buildProphetSnapshotV1({
-          subject_id: subjectId,
-          records,
-          generated_from: [transcriptHashForProphet],
-          constitution_version: manifest.constitution_version,
-        });
-        const recomputedSnapshotHash = await sha256Async(canonicalSnapshotString(recomputedSnapshot));
         const storedHashRaw = manifest.prophet_snapshot_hash;
         if (storedHashRaw != null && typeof storedHashRaw === "string") {
           const storedHash = String(storedHashRaw).trim();
@@ -551,9 +636,32 @@ export async function verifyAuditorPackFromBytes(
 
     const constitutionCheckPasses = constitution_ok || allowNonstandard;
     report.ok = report.checksums_ok && report.recompute_ok && constitutionCheckPasses;
-    return report;
+    return { report, prophetSnapshot: recomputedSnapshot, prophetSnapshotHash: recomputedSnapshotHash };
   } catch (error) {
     report.mismatches.push(`Error: ${error instanceof Error ? error.message : String(error)}`);
-    return report;
+    return early(report);
   }
+}
+
+/**
+ * Verify an auditor pack from raw zip bytes.
+ * Produces the same auditor_pack_verify/1.0 result as the CLI.
+ */
+export async function verifyAuditorPackFromBytes(
+  zipBytes: Uint8Array,
+  options: VerifyAuditorPackOptions
+): Promise<VerifyReport> {
+  const out = await verifyAuditorPackFromBytesInternal(zipBytes, options);
+  return out.report;
+}
+
+/**
+ * Verify an auditor pack and return the report plus recomputed Prophet snapshot (and its hash).
+ * Same verification semantics as verifyAuditorPackFromBytes; use this when the caller needs the snapshot (e.g. Prophet API).
+ */
+export async function verifyAuditorPackFromBytesWithProphet(
+  zipBytes: Uint8Array,
+  options: VerifyAuditorPackOptions
+): Promise<VerifyReportWithProphet> {
+  return verifyAuditorPackFromBytesInternal(zipBytes, options);
 }

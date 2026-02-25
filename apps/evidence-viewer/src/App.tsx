@@ -14,6 +14,8 @@ import EvidenceFilesPanel from './components/EvidenceFilesPanel';
 import VerifyBlock from './components/VerifyBlock';
 import ExportPDFButton from './components/ExportPDFButton';
 import ExportInsurerPDFButton from './components/ExportInsurerPDFButton';
+import SendToProphetModal from './components/SendToProphetModal';
+import EvidenceProphetResultPanel from './components/EvidenceProphetResultPanel';
 import ClaimsAndFollowUpSection from './components/ClaimsAndFollowUpSection';
 import SummaryPanel from './components/SummaryPanel';
 import RecentPacks, { getRecentPacks, addToRecentPacks, type RecentPackEntry } from './components/RecentPacks';
@@ -22,6 +24,9 @@ import PartyModal from './components/PartyModal';
 import { loadPackFromFile, PackLoadError } from './lib/loadPack';
 import { loadPassportSnapshotFromFile, PassportSnapshotLoadError } from './lib/loadPassportSnapshot';
 import { getIntegrityVerdict } from './lib/integrityVerdict';
+import { runProphet, getStoredProphetSettings, hasStoredProphetSettings } from './lib/prophetApi';
+import type { ProphetFromPackResponse, ProphetMetering } from './lib/prophetApi';
+import { fetchEntitlements, type Entitlements } from './lib/billingApi';
 import type { AuditorPackData, PackVerifyResultView, ReplayVerifyResultView } from './types';
 import type { PassportSnapshotView } from './types';
 import './App.css';
@@ -112,6 +117,14 @@ function App() {
   const snapshotFileInputRef = useRef<HTMLInputElement>(null);
   const exportDropdownRef = useRef<HTMLDetailsElement>(null);
   const [kebabOpen, setKebabOpen] = useState(false);
+  const [prophetSendModalOpen, setProphetSendModalOpen] = useState(false);
+  const [inlineProphetResult, setInlineProphetResult] = useState<ProphetFromPackResponse | null>(null);
+  const [inlineProphetLoading, setInlineProphetLoading] = useState(false);
+  const [inlineProphetError, setInlineProphetError] = useState<{ message: string; status?: number } | null>(null);
+  const [prophetMetering, setProphetMetering] = useState<ProphetMetering | null>(null);
+  const [entitlements, setEntitlements] = useState<Entitlements | null>(null);
+  const [upgradeModal, setUpgradeModal] = useState<{ message: string; upgrade_url: string } | null>(null);
+  const openProphetModalFromEvidenceTabRef = useRef(false);
   const kebabMenuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -124,6 +137,13 @@ function App() {
     document.addEventListener('click', handle);
     return () => document.removeEventListener('click', handle);
   }, [kebabOpen]);
+
+  useEffect(() => {
+    if (!packData) return;
+    const { apiKey } = getStoredProphetSettings();
+    if (!apiKey?.trim()) return;
+    fetchEntitlements(apiKey).then(setEntitlements).catch(() => setEntitlements(null));
+  }, [packData]);
 
   const setLandingTabPersisted = useCallback((tab: LandingTab) => {
     setLandingTab(tab);
@@ -166,6 +186,38 @@ function App() {
     if (snapshotFileInputRef.current) snapshotFileInputRef.current.value = '';
   }, []);
 
+  const runProphetFromEvidenceTab = useCallback(() => {
+    if (!packData?.rawZipBytes) return;
+    const filename = packData.fileName || packData.zipFile?.name || 'auditor_pack.zip';
+    if (hasStoredProphetSettings()) {
+      setInlineProphetError(null);
+      setInlineProphetLoading(true);
+      const { baseUrl, apiKey } = getStoredProphetSettings();
+      runProphet(packData.rawZipBytes, filename, baseUrl, apiKey || undefined)
+        .then((data) => {
+          setInlineProphetResult(data);
+          setInlineProphetError(null);
+          if (data.metering) setProphetMetering(data.metering);
+        })
+        .catch((err: unknown) => {
+          const apiErr = err as { status?: number; message?: string; body?: { error?: string; upgrade_url?: string; message?: string } };
+          const msg = apiErr?.message ?? String(err);
+          setInlineProphetError({ message: msg, status: apiErr?.status });
+          setInlineProphetResult(null);
+          if (apiErr?.status === 429 || apiErr?.status === 403) {
+            const upgradeUrl = apiErr?.body?.upgrade_url ?? 'https://pactprotocol.com/pricing';
+            const hint = apiErr?.status === 429
+              ? 'Prophet run quota exceeded for this period.'
+              : 'This feature is not included in your plan.';
+            setUpgradeModal({ message: hint, upgrade_url: upgradeUrl });
+          }
+        })
+        .finally(() => setInlineProphetLoading(false));
+    } else {
+      setProphetSendModalOpen(true);
+    }
+  }, [packData]);
+
   const handleFileSelect = async (file: File, verifyPath?: string) => {
     if (verifyPath != null) {
       setPackData(null);
@@ -177,6 +229,8 @@ function App() {
     setError(null);
     try {
       const data = await loadPackFromFile(file);
+      setInlineProphetResult(null);
+      setInlineProphetError(null);
       setPackData(
         verifyPath != null
           ? { ...data, source: 'demo_public', demoPublicPath: verifyPath }
@@ -229,6 +283,8 @@ function App() {
         setError(err instanceof Error ? err.message : 'Failed to parse auditor pack');
       }
       setPackData(null);
+      setInlineProphetResult(null);
+      setInlineProphetError(null);
       setAttachments([]);
     } finally {
       setIsLoading(false);
@@ -287,6 +343,8 @@ function App() {
         const name = sessionStorage.getItem(LAST_PACK_NAME_KEY);
         const file = new File([blob], name ?? 'last-pack.zip', { type: 'application/zip' });
         const data = await loadPackFromFile(file);
+        setInlineProphetResult(null);
+        setInlineProphetError(null);
         setPackData(data);
       } catch {
         sessionStorage.removeItem(LAST_PACK_KEY);
@@ -303,17 +361,27 @@ function App() {
         const blob = base64ToBlob(entry.blobBase64);
         const file = new File([blob], entry.name, { type: 'application/zip' });
         const data = await loadPackFromFile(file);
+        setInlineProphetResult(null);
+        setInlineProphetError(null);
         setPackData(data);
         setAttachments([]);
       } catch (err) {
         setError(err instanceof PackLoadError ? err.message : 'Failed to load pack');
         setPackData(null);
+        setInlineProphetResult(null);
+        setInlineProphetError(null);
       } finally {
         setIsLoading(false);
       }
     } else {
       setError(`Pack "${entry.name}" was not stored (file too large). Load the file again.`);
     }
+  }, []);
+
+  // Listen for demo pack load events
+  const openEvidenceTabToProphet = useCallback(() => {
+    setActiveViewerTab('evidence');
+    setTimeout(() => document.getElementById('evidence-prophet-section')?.scrollIntoView({ behavior: 'smooth' }), 100);
   }, []);
 
   // Listen for demo pack load events
@@ -450,6 +518,8 @@ function App() {
                 className="viewer-back-link"
                 onClick={() => {
                   setPackData(null);
+                  setInlineProphetResult(null);
+                  setInlineProphetError(null);
                   setAttachments([]);
                 }}
                 aria-label="Back"
@@ -487,6 +557,11 @@ function App() {
                     )}
                   </span>
                 </div>
+                {(prophetMetering != null && getStoredProphetSettings().apiKey) && (
+                  <span className="viewer-prophet-runs-remaining" role="status">
+                    Prophet runs: {prophetMetering.used}/{prophetMetering.limit}
+                  </span>
+                )}
                 <div className="viewer-toolbar-actions">
                 {effectiveSnapshot == null && (
                   <>
@@ -505,7 +580,7 @@ function App() {
                     <button
                       id={SNAPSHOT_LOADER_BUTTON_ID}
                       type="button"
-                      className="viewer-snapshot-load-btn"
+                      className="viewer-toolbar-btn"
                       onClick={() => snapshotFileInputRef.current?.click()}
                       aria-label="Load passport snapshot (JSON file)"
                     >
@@ -518,11 +593,40 @@ function App() {
                     {snapshotLoadError}
                   </span>
                 )}
+                {packData?.rawZipBytes && (() => {
+                  const quotaExhausted = prophetMetering != null && prophetMetering.used >= prophetMetering.limit;
+                  return (
+                  <button
+                    type="button"
+                    className="viewer-toolbar-btn viewer-toolbar-btn-accent"
+                    onClick={() => quotaExhausted ? setUpgradeModal({ message: 'Quota exceeded. Upgrade to Builder.', upgrade_url: entitlements?.upgrade_url ?? 'https://pactprotocol.com/pricing' }) : setProphetSendModalOpen(true)}
+                    disabled={quotaExhausted}
+                    aria-label="Run Prophet API"
+                    title={quotaExhausted ? 'Quota exceeded. Upgrade to Builder.' : 'Run Prophet API'}
+                  >
+                    <span className="viewer-prophet-send-icon" aria-hidden>
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                        <rect width="18" height="11" x="3" y="11" rx="2" ry="2" />
+                        <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+                      </svg>
+                    </span>
+                    Run Prophet API
+                  </button>
+                  );
+                })()}
                 <details className="viewer-export-dropdown" ref={exportDropdownRef}>
                   <summary className="viewer-export-trigger">Export ▾</summary>
-                  <div className="viewer-export-menu" onClick={() => exportDropdownRef.current?.removeAttribute('open')}>
-                    <ExportPDFButton packData={packData} />
-                    <ExportInsurerPDFButton packData={packData} />
+                  <div className="viewer-export-menu viewer-popover-surface" onClick={() => exportDropdownRef.current?.removeAttribute('open')}>
+                    <ExportPDFButton
+                      packData={packData}
+                      disabled={entitlements != null && !entitlements.export_pdf}
+                      title={entitlements != null && !entitlements.export_pdf ? 'PDF export requires Builder plan.' : undefined}
+                    />
+                    <ExportInsurerPDFButton
+                      packData={packData}
+                      disabled={entitlements != null && !entitlements.export_pdf}
+                      title={entitlements != null && !entitlements.export_pdf ? 'PDF export requires Builder plan.' : undefined}
+                    />
                   </div>
                 </details>
                 </div>
@@ -548,10 +652,27 @@ function App() {
                         Load Passport Snapshot
                       </button>
                     )}
-                    <div className="viewer-kebab-export">
+                    <button
+                      type="button"
+                      className="viewer-kebab-item"
+                      onClick={() => { setKebabOpen(false); setProphetSendModalOpen(true); }}
+                      disabled={!packData?.rawZipBytes}
+                      title={packData?.rawZipBytes ? 'Run Prophet API' : 'Pack bytes not available'}
+                    >
+                      Run Prophet API
+                    </button>
+                    <div className="viewer-kebab-export viewer-popover-surface">
                       <span className="viewer-kebab-label">Export</span>
-                      <ExportPDFButton packData={packData} />
-                      <ExportInsurerPDFButton packData={packData} />
+                      <ExportPDFButton
+                        packData={packData}
+                        disabled={entitlements != null && !entitlements.export_pdf}
+                        title={entitlements != null && !entitlements.export_pdf ? 'PDF export requires Builder plan.' : undefined}
+                      />
+                      <ExportInsurerPDFButton
+                        packData={packData}
+                        disabled={entitlements != null && !entitlements.export_pdf}
+                        title={entitlements != null && !entitlements.export_pdf ? 'PDF export requires Builder plan.' : undefined}
+                      />
                     </div>
                   </div>
                 )}
@@ -643,7 +764,13 @@ function App() {
               className="viewer-tab-panel"
               hidden={activeViewerTab !== 'summary'}
             >
-              <SummaryPanel packData={packData} boxerSnapshot={effectiveSnapshot ?? null} onOpenParty={openParty} />
+              <SummaryPanel
+                packData={packData}
+                boxerSnapshot={effectiveSnapshot ?? null}
+                onOpenParty={openParty}
+                prophetResult={inlineProphetResult}
+                onOpenEvidenceTab={openEvidenceTabToProphet}
+              />
             </div>
 
             <div
@@ -675,7 +802,66 @@ function App() {
               className="viewer-tab-panel"
               hidden={activeViewerTab !== 'evidence'}
             >
-              <EvidenceFilesPanel packData={packData} />
+              {packData && (
+                <>
+                  <div id="evidence-prophet-section" className="evidence-prophet-section-header">
+                    <h3 className="evidence-prophet-section-title">Prophet (Derived Intelligence)</h3>
+                    <p className="evidence-prophet-section-subtitle">Verifier-backed recompute from this auditor pack.</p>
+                    {effectiveSnapshot != null && (
+                      <p className="evidence-passport-prophet-line">Passport loaded • Prophet available</p>
+                    )}
+                  </div>
+                  <div className="evidence-prophet-action-row">
+                    {(() => {
+                      const prophetQuotaExhausted = prophetMetering != null && prophetMetering.used >= prophetMetering.limit;
+                      return (
+                    <button
+                      type="button"
+                      className="viewer-toolbar-btn viewer-toolbar-btn-accent"
+                      onClick={() => { if (prophetQuotaExhausted) setUpgradeModal({ message: 'Quota exceeded. Upgrade to Builder.', upgrade_url: entitlements?.upgrade_url ?? 'https://pactprotocol.com/pricing' }); else runProphetFromEvidenceTab(); }}
+                      disabled={inlineProphetLoading || prophetQuotaExhausted}
+                      title={prophetQuotaExhausted ? 'Quota exceeded. Upgrade to Builder.' : 'Recomputes Prophet from this auditor pack and verifies the snapshot hash against embedded evidence.'}
+                    >
+                      <span className="evidence-prophet-lock-icon" aria-hidden>
+                        {inlineProphetResult != null ? (
+                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                            <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+                            <path d="M3 3v5h5" />
+                            <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16" />
+                            <path d="M16 21h5v-5" />
+                          </svg>
+                        ) : (
+                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                            <rect width="18" height="11" x="3" y="11" rx="2" ry="2" />
+                            <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+                          </svg>
+                        )}
+                      </span>
+                      Run Prophet API
+                    </button>
+                      );
+                    })()}
+                    <p className="evidence-prophet-action-desc">
+                      Runs verifier-backed Prophet on this pack and shows underwriter summary.
+                    </p>
+                  </div>
+                </>
+              )}
+              {(inlineProphetResult != null || inlineProphetError != null || inlineProphetLoading) && packData && (
+                <EvidenceProphetResultPanel
+                  result={inlineProphetResult}
+                  loading={inlineProphetLoading}
+                  error={inlineProphetError?.message ?? null}
+                  errorStatus={inlineProphetError?.status}
+                  onRerun={runProphetFromEvidenceTab}
+                  onEditKey={() => setProphetSendModalOpen(true)}
+                  onClear={() => {
+                    setInlineProphetResult(null);
+                    setInlineProphetError(null);
+                  }}
+                />
+              )}
+              {packData && <EvidenceFilesPanel packData={packData} />}
             </div>
 
             <div
@@ -751,6 +937,36 @@ function App() {
           boxerSnapshot={effectiveSnapshot ?? null}
           integrityVerdict={getIntegrityVerdict(packData)}
         />
+      )}
+      {prophetSendModalOpen && packData?.rawZipBytes && (
+        <SendToProphetModal
+          open={prophetSendModalOpen}
+          onClose={() => setProphetSendModalOpen(false)}
+          rawZipBytes={packData.rawZipBytes}
+          filename={packData.fileName || packData.zipFile?.name || 'auditor_pack.zip'}
+          metering={prophetMetering}
+          onSuccess={(result) => {
+            setInlineProphetResult(result);
+            if (result.metering) setProphetMetering(result.metering);
+            setProphetSendModalOpen(false);
+          }}
+        />
+      )}
+      {upgradeModal && (
+        <div className="viewer-upgrade-overlay" role="dialog" aria-labelledby="upgrade-modal-title" aria-modal="true">
+          <div className="viewer-upgrade-modal">
+            <h2 id="upgrade-modal-title">Upgrade</h2>
+            <p>{upgradeModal.message}</p>
+            <div className="viewer-upgrade-modal-actions">
+              <a href={upgradeModal.upgrade_url} target="_blank" rel="noopener noreferrer" className="viewer-toolbar-btn viewer-toolbar-btn-accent">
+                Upgrade
+              </a>
+              <button type="button" className="viewer-toolbar-btn" onClick={() => setUpgradeModal(null)}>
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

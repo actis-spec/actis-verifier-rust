@@ -38,7 +38,7 @@ export default function BadgeLegend() {
         Legend
       </button>
       {open && (
-        <div className="badge-legend-popover" role="dialog" aria-label="Badge color legend">
+        <div className="badge-legend-popover viewer-popover-surface" role="dialog" aria-label="Badge color legend">
           <div className="badge-legend-axis">
             <div className="badge-legend-axis-title">Evidence Integrity</div>
             <ul className="badge-legend-list">

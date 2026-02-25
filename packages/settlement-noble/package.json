@@ -1,0 +1,36 @@
+{
+  "name": "@pact/settlement-noble",
+  "version": "0.1.0",
+  "description": "Noble EVM devnet settlement provider for Pact (native NOBLE via PactSettlement contract)",
+  "private": true,
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "pnpm run clean && node ../../node_modules/tsup/dist/cli-default.js src/index.ts --format esm --dts --clean --tsconfig tsconfig.build.json",
+    "clean": "rm -rf dist",
+    "test": "node ../../node_modules/vitest/vitest.mjs run",
+    "test:watch": "node ../../node_modules/vitest/vitest.mjs watch",
+    "smoke:devnet": "node ../../node_modules/tsx/dist/cli.mjs src/smoke_devnet.ts"
+  },
+  "dependencies": {
+    "ethers": "^6.13.0"
+  },
+  "devDependencies": {
+    "@types/node": "^20.10.6",
+    "tsup": "^8.5.1",
+    "typescript": "^5.9.3",
+    "vitest": "^1.6.1"
+  }
+}

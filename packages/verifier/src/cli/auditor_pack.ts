@@ -33,6 +33,7 @@ import {
   buildProphetSnapshotV1,
   computeSnapshotHash,
   extractNormalizedOutcomesFromTranscriptBundle,
+  mergeNormalizedOutcomeRecordsForSubject,
   prophetSnapshotV1ToJson,
   type ProphetSnapshotV1,
 } from "@pact/prophet";
@@ -93,7 +94,7 @@ function printUsage(): void {
   console.error("  --include-passport       Include passport snapshot (requires --transcripts-dir)");
   console.error("  --include-contention     Include contention report (requires --transcripts-dir)");
   console.error("  --include-prophet        Include Prophet snapshot (derived/prophet_snapshot_v1.json)");
-  console.error("  --transcripts-dir <dir>  Directory containing transcripts for passport/contention");
+  console.error("  --transcripts-dir <dir>  Directory containing transcripts for passport/contention/Prophet aggregation");
   console.error("");
   console.error("Examples:");
   console.error("  pact-verifier auditor-pack --transcript tx.json --out evidence.zip");
@@ -163,9 +164,8 @@ function loadTranscriptsFromDir(dir: string): TranscriptV4[] {
     return transcripts;
   }
 
-  const files = readdirSync(resolvedDir);
+  const files = readdirSync(resolvedDir).filter((f) => f.endsWith(".json")).sort();
   for (const file of files) {
-    if (file.endsWith(".json")) {
       const filePath = join(resolvedDir, file);
       try {
         const stat = statSync(filePath);
@@ -179,7 +179,6 @@ function loadTranscriptsFromDir(dir: string): TranscriptV4[] {
       } catch {
         // Skip invalid files
       }
-    }
   }
 
   return transcripts;
@@ -345,6 +344,34 @@ under Constitution Appendix P; no runtime config.
 `;
 
 /**
+ * Build outcome_events for a single transcript (same logic as main pack).
+ */
+function buildOutcomeEventsForTranscript(transcript: TranscriptV4, gcView: Record<string, unknown>): Record<string, unknown> | null {
+  const status = (gcView.executive_summary as { status?: string })?.status;
+  if (status !== "COMPLETED") return null;
+  const lastTs = transcript.rounds[transcript.rounds.length - 1]?.timestamp_ms ?? 0;
+  if (transcript.intent_type === "art.acquisition") {
+    return {
+      schema_version: "pact_outcome_events_pack/1.0",
+      transcript_id: transcript.transcript_id,
+      events: [
+        { event_type: "authenticity_confirmed", timestamp_ms: lastTs + 90_000, ref: transcript.transcript_id, subject: "ArtworkX" },
+      ],
+    };
+  }
+  if (transcript.intent_type === "api.procurement") {
+    return {
+      schema_version: "pact_outcome_events_pack/1.0",
+      transcript_id: transcript.transcript_id,
+      events: [
+        { event_type: "delivery_verified", timestamp_ms: lastTs, ref: transcript.transcript_id, subject: "api:weather:nyc" },
+      ],
+    };
+  }
+  return null;
+}
+
+/**
  * Generate prophet_snapshot_v1 for the first signer (by stable order). Deterministic.
  * Uses @pact/prophet: extract records from bundle, build snapshot, canonical location derived/prophet_snapshot_v1.json.
  */
@@ -368,6 +395,70 @@ async function generateProphetSnapshotV1(
     subject_id: subjectId,
     records,
     generated_from: [transcriptHash],
+    constitution_version: constitutionVersion,
+  });
+  const snapshotHash = await computeSnapshotHash(snapshot);
+  return { snapshot, snapshotHash };
+}
+
+/**
+ * Generate prophet_snapshot_v1 from all transcripts in a directory (deterministic order: sorted filenames).
+ * Uses raw file content hash for generated_from so verifier recompute (from zip bytes) matches.
+ */
+async function generateProphetSnapshotV1FromTranscriptsDir(
+  transcriptsDir: string,
+  constitutionVersion: string
+): Promise<{ snapshot: ProphetSnapshotV1; snapshotHash: string }> {
+  const resolvedDir = isAbsolute(transcriptsDir) ? transcriptsDir : resolve(process.cwd(), transcriptsDir);
+  if (!existsSync(resolvedDir)) {
+    throw new Error(`No such directory: ${transcriptsDir}`);
+  }
+  const files = readdirSync(resolvedDir).filter((f) => f.endsWith(".json")).sort();
+  const recordArrays: ReturnType<typeof extractNormalizedOutcomesFromTranscriptBundle>[] = [];
+  const generatedFrom: string[] = [];
+  let firstTranscript: TranscriptV4 | null = null;
+
+  for (const file of files) {
+    const filePath = join(resolvedDir, file);
+    try {
+      const stat = statSync(filePath);
+      if (!stat.isFile()) continue;
+    } catch {
+      continue;
+    }
+    const content = readFileSync(filePath, "utf8");
+    let transcript: TranscriptV4;
+    try {
+      const parsed = JSON.parse(content);
+      if (parsed.transcript_version !== "pact-transcript/4.0") continue;
+      transcript = parsed;
+    } catch {
+      continue;
+    }
+    if (firstTranscript === null) firstTranscript = transcript;
+    generatedFrom.push(sha256File(content));
+    const gcView = await renderGCView(transcript);
+    const judgment = await resolveBlameV1(transcript);
+    const outcomeEvents = buildOutcomeEventsForTranscript(transcript, gcView as Record<string, unknown>);
+    const bundle = {
+      transcript,
+      judgment,
+      outcomeEvents: outcomeEvents ?? null,
+      manifest: { constitution_version: constitutionVersion },
+    };
+    recordArrays.push(extractNormalizedOutcomesFromTranscriptBundle(bundle));
+  }
+
+  if (recordArrays.length === 0 || firstTranscript === null) {
+    throw new Error(`No valid transcripts found in ${transcriptsDir}`);
+  }
+
+  const subjectId = getTranscriptSigners(firstTranscript).sort()[0] ?? "";
+  const merged = mergeNormalizedOutcomeRecordsForSubject(recordArrays, subjectId);
+  const snapshot = buildProphetSnapshotV1({
+    subject_id: subjectId,
+    records: merged,
+    generated_from: generatedFrom,
     constitution_version: constitutionVersion,
   });
   const snapshotHash = await computeSnapshotHash(snapshot);
@@ -503,15 +594,24 @@ export async function main(): Promise<void> {
     let prophetSnapshotV1: ProphetSnapshotV1 | null = null;
     let prophetSnapshotHash: string | null = null;
     if (args.includeProphet) {
-      const { snapshot, snapshotHash } = await generateProphetSnapshotV1(
-        transcript,
-        transcriptHash,
-        judgment,
-        outcomeEvents,
-        constitution.version
-      );
-      prophetSnapshotV1 = snapshot;
-      prophetSnapshotHash = snapshotHash;
+      if (args.transcriptsDir) {
+        const { snapshot, snapshotHash } = await generateProphetSnapshotV1FromTranscriptsDir(
+          args.transcriptsDir,
+          constitution.version
+        );
+        prophetSnapshotV1 = snapshot;
+        prophetSnapshotHash = snapshotHash;
+      } else {
+        const { snapshot, snapshotHash } = await generateProphetSnapshotV1(
+          transcript,
+          transcriptHash,
+          judgment,
+          outcomeEvents,
+          constitution.version
+        );
+        prophetSnapshotV1 = snapshot;
+        prophetSnapshotHash = snapshotHash;
+      }
     }
 
     // Add minimal Prophet section to gc_view and insurer_summary only when Prophet snapshot exists
@@ -533,6 +633,15 @@ export async function main(): Promise<void> {
       "derived/judgment.json",
       "derived/insurer_summary.json",
     ];
+    if (args.transcriptsDir) {
+      const resolvedDir = isAbsolute(args.transcriptsDir) ? args.transcriptsDir : resolve(process.cwd(), args.transcriptsDir);
+      if (existsSync(resolvedDir)) {
+        const transcriptFiles = readdirSync(resolvedDir).filter((f) => f.endsWith(".json")).sort();
+        for (const f of transcriptFiles) {
+          includedArtifacts.push(`input/transcripts/${f}`);
+        }
+      }
+    }
     if (passportSnapshot) includedArtifacts.push("derived/passport_snapshot.json");
     if (contentionReport) includedArtifacts.push("derived/contention_report.json");
     if (prophetSnapshotV1) {
@@ -582,6 +691,17 @@ export async function main(): Promise<void> {
       { path: "README.txt", content: generateReadme(transcript) },
       { path: "manifest.json", content: JSON.stringify(manifest, null, 2) },
     ];
+
+    if (args.transcriptsDir) {
+      const resolvedDir = isAbsolute(args.transcriptsDir) ? args.transcriptsDir : resolve(process.cwd(), args.transcriptsDir);
+      if (existsSync(resolvedDir)) {
+        const transcriptFiles = readdirSync(resolvedDir).filter((f) => f.endsWith(".json")).sort();
+        for (const f of transcriptFiles) {
+          const content = readFileSync(join(resolvedDir, f), "utf8");
+          files.push({ path: `input/transcripts/${f}`, content });
+        }
+      }
+    }
 
     if (passportSnapshot) {
       files.push({ path: "derived/passport_snapshot.json", content: JSON.stringify(passportSnapshot, null, 2) });

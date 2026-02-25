@@ -10,6 +10,8 @@ import { join, resolve, dirname } from "path";
 import { fileURLToPath } from "url";
 import JSZip from "jszip";
 import { createHash } from "crypto";
+import { verifyAuditorPackFromBytes, verifyAuditorPackFromBytesWithProphet } from "../../verify_auditor_pack_core.js";
+import { getConstitutionContent } from "../../load_constitution_node.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -313,6 +315,85 @@ describe("Auditor Pack CLI", () => {
       const round6 = (x: number) => Math.round(x * 1e6) / 1e6;
       expect(insurer.prophet.overall_success_rate_estimate).toBe(round6(insurer.prophet.overall_success_rate_estimate));
       expect(insurer.prophet.overall_confidence_estimate).toBe(round6(insurer.prophet.overall_confidence_estimate));
+    });
+
+    it("--include-prophet with --transcripts-dir: aggregates from all transcripts, snapshot hash stable", async () => {
+      const transcriptPath = join(repoRoot, "fixtures/success/SUCCESS-001-simple.json");
+      if (!existsSync(transcriptPath)) return;
+
+      const transcriptsDir = join(tempDir, "tx");
+      mkdirSync(transcriptsDir, { recursive: true });
+      const raw = readFileSync(transcriptPath, "utf8");
+      for (const name of ["a.json", "b.json", "c.json"]) {
+        writeFileSync(join(transcriptsDir, name), raw);
+      }
+
+      const outPath = join(tempDir, "pack.zip");
+      const result = runCLI([
+        "--transcript",
+        join(transcriptsDir, "a.json"),
+        "--out",
+        outPath,
+        "--include-prophet",
+        "--transcripts-dir",
+        transcriptsDir,
+      ]);
+      expect(result.exitCode).toBe(0);
+      expect(existsSync(outPath)).toBe(true);
+
+      const zipBuffer = readFileSync(outPath);
+      const zip = await JSZip.loadAsync(zipBuffer);
+      const transcriptEntries = Object.keys(zip.files).filter(
+        (k) => !zip.files[k].dir && k.startsWith("input/transcripts/") && k.endsWith(".json")
+      );
+      expect(transcriptEntries).toHaveLength(3);
+      // Pack must embed transcripts so verifier recompute matches (Pact One verifiable).
+      expect(zip.file("input/transcripts/a.json")).not.toBeNull();
+      expect(zip.file("input/transcripts/b.json")).not.toBeNull();
+      expect(zip.file("input/transcripts/c.json")).not.toBeNull();
+      const prophetContent = await zip.file("derived/prophet_snapshot_v1.json")?.async("string");
+      expect(prophetContent).toBeDefined();
+      const prophet = JSON.parse(prophetContent!);
+      expect(prophet.generated_from).toHaveLength(3);
+      const sampleSizes = (prophet.contexts ?? []).map((c: { sample_size_used?: number }) => c.sample_size_used).filter((n: number) => n != null);
+      expect(sampleSizes.some((n: number) => n >= 3)).toBe(true);
+
+      const opts = {
+        sha256Async: async (data: string | Uint8Array) => {
+          const buf = typeof data === "string" ? Buffer.from(data, "utf8") : Buffer.from(data);
+          return createHash("sha256").update(buf).digest("hex");
+        },
+        standardConstitutionContent: getConstitutionContent(),
+        allowNonstandard: true,
+      };
+      const { report, prophetSnapshot: recomputedSnapshot } = await verifyAuditorPackFromBytesWithProphet(new Uint8Array(zipBuffer), opts);
+      expect(report.prophet_present).toBe(true);
+      expect(report.prophet_hash_ok).toBe(true);
+      expect(recomputedSnapshot?.generated_from?.length).toBe(3);
+      expect(report.recompute_ok).toBe(true);
+      expect(report.ok).toBe(true);
+
+      const manifestContent = await zip.file("manifest.json")?.async("string");
+      const manifest = JSON.parse(manifestContent!);
+      const hash1 = manifest.prophet_snapshot_hash;
+      expect(hash1).toBeDefined();
+      expect(typeof hash1).toBe("string");
+
+      const outPath2 = join(tempDir, "pack2.zip");
+      runCLI([
+        "--transcript",
+        join(transcriptsDir, "a.json"),
+        "--out",
+        outPath2,
+        "--include-prophet",
+        "--transcripts-dir",
+        transcriptsDir,
+      ]);
+      const zipBuffer2 = readFileSync(outPath2);
+      const zip2 = await JSZip.loadAsync(zipBuffer2);
+      const manifestContent2 = await zip2.file("manifest.json")?.async("string");
+      const manifest2 = JSON.parse(manifestContent2!);
+      expect(manifest2.prophet_snapshot_hash).toBe(hash1);
     });
   });
 

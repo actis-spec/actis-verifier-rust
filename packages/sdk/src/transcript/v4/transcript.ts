@@ -5,7 +5,7 @@
 import * as crypto from "node:crypto";
 import type { TranscriptV4, TranscriptRound } from "./replay";
 import { computeInitialHash } from "./genesis";
-import { stableCanonicalize } from "../../protocol/canonical";
+import { stableCanonicalize } from "../../util/canonical_pure";
 
 /**
  * Create a new v4 transcript.
@@ -90,4 +90,23 @@ function computeRoundHash(round: Omit<TranscriptRound, "round_hash">): string {
   const canonical = stableCanonicalize(round);
   const hash = crypto.createHash("sha256").update(canonical, "utf8").digest("hex");
   return hash;
+}
+
+/**
+ * Attach a settlement artifact to a transcript's metadata.
+ * Ensures transcript.metadata and metadata.settlement_artifacts exist, pushes the artifact, returns the transcript.
+ */
+export function attachSettlementArtifact(
+  transcript: TranscriptV4,
+  artifact: unknown
+): TranscriptV4 {
+  if (transcript.metadata == null) {
+    (transcript as TranscriptV4 & { metadata: Record<string, unknown> }).metadata = {};
+  }
+  const md = transcript.metadata as Record<string, unknown> & { settlement_artifacts?: unknown[] };
+  if (!Array.isArray(md.settlement_artifacts)) {
+    md.settlement_artifacts = [];
+  }
+  md.settlement_artifacts.push(artifact);
+  return transcript;
 }

@@ -19,6 +19,9 @@
     "verifier:judge": "node packages/verifier/dist/cli/judge_v4.js",
     "verifier:passport": "node packages/verifier/dist/cli/passport_v1_recompute.js",
     "verifier:contention": "node packages/verifier/dist/cli/contention_scan.js",
+    "verifier:bin": "node packages/verifier/dist/bin/pact-verifier.js",
+    "auditor-pack": "pnpm verifier:build && pnpm verifier:bin auditor-pack",
+    "auditor-pack-verify": "pnpm verifier:bin auditor-pack-verify",
     "verifier:smoke": "node scripts/verifier-smoke.mjs",
     "boxer:recompute": "pnpm --filter @pact/boxer run build && pnpm --filter @pact/boxer exec node dist/cli/recompute.js",
     "test:core": "pnpm --filter @pact/verifier --filter @pact/sdk test",
@@ -59,6 +62,8 @@
     "evidence-viewer:dev": "pnpm --filter @pact/prophet build && pnpm --filter @pact/evidence-viewer dev",
     "evidence-viewer:build": "pnpm --filter @pact/prophet build && pnpm --filter @pact/evidence-viewer build",
     "evidence-viewer:demo-packs": "pnpm --filter @pact/verifier build && bash ./bin/copy_demo_packs_to_viewer.sh",
+    "demo:prophet": "bash scripts/demo-prophet.sh",
+    "prophet:from-pack": "node scripts/prophet_from_pack.mjs",
     "evidence-viewer:regen-packs": "pnpm verifier:build && ./scripts/regenerate-pack-gc-view.sh design_partner_bundle/demo/h5-golden/policy_abort/auditor_pack_101.zip design_partner_bundle/demo/h5-golden/timeout/auditor_pack_timeout.zip design_partner_bundle/demo/h5-golden/success/auditor_pack_success.zip",
     "pact:replay": "tsx packages/sdk/src/cli/replay.ts",
     "pact:explain": "tsx packages/sdk/src/cli/explain.ts",
@@ -76,6 +81,9 @@
     "example:ethers-wallet": "tsx examples/ethers-wallet/run.ts",
     "example:ethers-wallet-sign": "tsx examples/ethers-wallet-sign/run.ts",
     "example:solana-wallet-sign": "tsx examples/solana-wallet-sign/run.ts",
+    "example:noble-settlement": "tsx examples/noble-settlement/run.ts",
+    "example:noble-devnet-settle": "tsx examples/noble_devnet_settle.ts",
+    "demo:v4:noble-devnet-settlement": "tsx examples/v4/noble-devnet-settlement-demo.ts",
     "example:v3:01": "tsx examples/v3/01-basic-negotiation.ts",
     "example:v3:02": "tsx examples/v3/02-wallet-escrow-boundary.ts",
     "example:v3:03": "tsx examples/v3/03-ml-assisted-negotiation.ts",
@@ -99,20 +107,23 @@
     "release:gate": "node scripts/release-gate.mjs",
     "create:pact-provider": "pnpm -C packages/create-pact-provider build && node packages/create-pact-provider/dist/cli.js",
     "scaffold:smoke": "node scripts/scaffold-smoke.mjs",
-    "db:up": "docker compose up -d",
-    "db:down": "docker compose down",
-    "dev:services": "concurrently -n billing,metering,passport-api \"pnpm --filter @pact/billing run dev\" \"pnpm --filter @pact/metering run dev\" \"pnpm --filter @pact/passport-api run dev\"",
+    "db:up": "docker compose -f docker-compose.yml up -d",
+    "db:down": "docker compose -f docker-compose.yml down",
+    "dev:services": "concurrently -n billing,metering,passport-api,prophet-api \"pnpm --filter @pact/billing run dev\" \"pnpm --filter @pact/metering run dev\" \"pnpm --filter @pact/passport-api run dev\" \"pnpm --filter @pact/prophet-api run dev\"",
     "stripe:listen": "stripe listen --forward-to localhost:4001/v1/webhooks/stripe",
     "scripts:smoke:monetization": "bash scripts/smoke-monetization.sh",
-    "lint:services": "pnpm --filter @pact/billing --filter @pact/metering --filter @pact/passport-api --filter @pact/prophet-api run build",
+    "lint:services": "pnpm --filter ./services/billing --filter ./services/metering --filter ./services/passport-api --filter ./services/prophet-api run build",
     "test:services": "pnpm --filter @pact/authz run test"
   },
   "devDependencies": {
-    "concurrently": "^9.2.0",
     "@changesets/cli": "^2.29.8",
+    "@pact/sdk": "workspace:*",
+    "@pact/settlement-noble": "workspace:*",
     "@types/node": "^20.10.6",
     "@typescript-eslint/eslint-plugin": "^6.14.0",
+    "ethers": "^6.13.0",
     "@typescript-eslint/parser": "^6.14.0",
+    "concurrently": "^9.2.0",
     "eslint": "^8.55.0",
     "tsup": "8.5.1",
     "tsx": "^4.7.0",
@@ -122,5 +133,8 @@
   "engines": {
     "node": ">=20.0.0",
     "pnpm": ">=8.0.0"
+  },
+  "dependencies": {
+    "ajv": "^8"
   }
 }

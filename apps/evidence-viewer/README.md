@@ -46,6 +46,24 @@ pnpm --filter @pact/evidence-viewer dev
 
 Open the URL Vite prints (e.g. http://localhost:5173) in your browser.
 
+**Optional: Send pack to Prophet API** — In the viewer toolbar (when a pack is loaded), a button **Send this pack to Prophet API** appears next to Export. Click it to open a modal: set base URL (default `http://localhost:4004`), optional API key (x-api-key), and optionally remember (saved to `pact_prophet_base_url` / `pact_prophet_api_key` in localStorage). On success the modal shows `prophet_summary` (snapshot_quality, context_quality, quality_gate, top_contexts, warnings, explanation), prophet_snapshot_recomputed_hash, prophet_snapshot_hash_match, and a compact Verifier OK/FAIL line. The viewer remains offline-first; this feature is optional and uses the raw zip bytes already in memory.
+
+**Minimal manual test checklist (Send to Prophet API):**
+1. Start prophet-api on port 4004 (e.g. `pnpm --filter @pact/prophet-api dev`).
+2. Start Evidence Viewer (e.g. `pnpm --filter @pact/evidence-viewer dev`).
+3. Load `auditor_pack_success.zip` in the viewer (e.g. from `design_partner_bundle/packs/` after running `setup_demo.sh`, or use Demos tab).
+4. Click **Send this pack to Prophet API** in the toolbar.
+5. Enter base URL (e.g. http://localhost:4004) and optional API key, then **Send**.
+6. Confirm the result panel shows snapshot_quality, prophet_snapshot_hash_match, and Verifier OK (or expected error if API is unreachable).
+
+**Run Prophet (Evidence tab):**
+1. Load a pack (e.g. from Demos or upload).
+2. Open the **Evidence** tab.
+3. At the top, click **Run Prophet** (and confirm the description: "Runs verifier-backed Prophet on this pack and shows underwriter summary").
+4. If base URL/API key are not saved: the Send-to-Prophet modal opens; enter URL and optional key, check Remember, click **Send**; the modal closes and the inline result panel appears in the Evidence tab.
+5. If settings are already saved: the inline result panel appears directly (snapshot_quality, hash match, quality_gate, top_contexts, etc.).
+6. Click **Re-run** to run again; click **Clear** to hide the panel.
+
 **Optional: Anchor onboarding link** — In the Passport modal (Identity section), when no snapshot is loaded or the party has no anchors, a short note explains that identity attestation is set up during onboarding (not after a transaction) and links to Anchor onboarding. Set `VITE_ANCHOR_ONBOARDING_URL` (e.g. in `.env`) to that URL; if unset, the link is hidden. Copy `apps/evidence-viewer/.env.example` to `.env` and fill in the onboarding URL.
 
 Minimal (viewer only, after verifier is built):

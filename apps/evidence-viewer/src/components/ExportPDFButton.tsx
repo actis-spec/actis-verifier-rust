@@ -3,6 +3,8 @@ import type { AuditorPackData } from '../types';
 
 interface ExportPDFButtonProps {
   packData: AuditorPackData;
+  disabled?: boolean;
+  title?: string;
 }
 
 const MARGIN = 20;
@@ -52,7 +54,7 @@ function addSection(
   y.current += 4;
 }
 
-export default function ExportPDFButton({ packData }: ExportPDFButtonProps) {
+export default function ExportPDFButton({ packData, disabled: disabledProp, title: titleProp }: ExportPDFButtonProps) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -141,8 +143,9 @@ export default function ExportPDFButton({ packData }: ExportPDFButtonProps) {
     }
   }, [packData]);
 
+  const disabled = loading || disabledProp;
   return (
-    <button type="button" className="export-pdf-btn" onClick={handleClick} disabled={loading}>
+    <button type="button" className="export-pdf-btn" onClick={handleClick} disabled={disabled} title={titleProp}>
       {loading ? 'Exporting...' : 'Export GC View (PDF)'}
       {error && <span className="export-error">{error}</span>}
     </button>

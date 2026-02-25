@@ -1,0 +1,32 @@
+{
+  "name": "@pact/prophet-api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "dist/index.js",
+  "scripts": {
+    "build": "tsc",
+    "start": "node dist/index.js",
+    "dev": "tsx watch src/index.ts",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@fastify/cors": "^9",
+    "@fastify/multipart": "^7.0.0",
+    "@pact/authz": "workspace:*",
+    "@pact/prophet": "workspace:*",
+    "@pact/verifier": "workspace:*",
+    "fastify": "^4.28.0",
+    "pino-pretty": "^11.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^20.0.0",
+    "form-data": "^4.0.0",
+    "tsx": "^4.7.0",
+    "typescript": "^5.0.0",
+    "vitest": "^1.6.0"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

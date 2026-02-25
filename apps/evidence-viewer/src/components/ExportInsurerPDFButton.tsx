@@ -3,9 +3,11 @@ import type { AuditorPackData } from '../types';
 
 interface ExportInsurerPDFButtonProps {
   packData: AuditorPackData;
+  disabled?: boolean;
+  title?: string;
 }
 
-export default function ExportInsurerPDFButton({ packData }: ExportInsurerPDFButtonProps) {
+export default function ExportInsurerPDFButton({ packData, disabled: disabledProp, title: titleProp }: ExportInsurerPDFButtonProps) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -31,8 +33,9 @@ export default function ExportInsurerPDFButton({ packData }: ExportInsurerPDFBut
     }
   }, [packData]);
 
+  const disabled = loading || disabledProp;
   return (
-    <button type="button" className="export-pdf-btn" onClick={handleClick} disabled={loading}>
+    <button type="button" className="export-pdf-btn" onClick={handleClick} disabled={disabled} title={titleProp}>
       {loading ? 'Exporting...' : 'Export Insurer Summary (PDF)'}
       {error && <span className="export-error">{error}</span>}
     </button>

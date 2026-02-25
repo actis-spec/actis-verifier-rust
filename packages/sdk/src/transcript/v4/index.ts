@@ -7,3 +7,4 @@ export * from "./narrative";
 export * from "./transcript";
 export * from "./redaction";
 export * from "./genesis";
+export * from "./signing";
