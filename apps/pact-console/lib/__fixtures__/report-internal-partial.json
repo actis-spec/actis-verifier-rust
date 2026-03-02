@@ -1,0 +1,16 @@
+{
+  "section_0_cover": {
+    "report_schema_version": "pact-report/1.0",
+    "transcript_id": "tid-2",
+    "run_id": "run-2",
+    "disclosure_level": "internal",
+    "verifier_version": "0.1.0"
+  },
+  "section_1_proves_limits": { "proves": ["Integrity checks"], "does_not_prove": ["Full signature coverage"] },
+  "section_2_integrity": { "hash_chain": "VALID", "signatures_verified": 1, "signatures_total": 2 },
+  "section_4_rounds": [
+    { "round_number": 1, "round_type": "intent", "timestamp": "", "signer": "5Kd3NBUAdBjnNrP2FQz6T5qR8vX1wY2Z3A4B6C7D8E9F0G1H2J" }
+  ],
+  "section_5_adjudication": { "confidence_level": "MEDIUM", "confidence_basis": { "signature_coverage": "NONE" } },
+  "section_9_reproducibility": { "bundle_digest_sha256": "beef", "report_content_hash": "h2", "statement": "Reproducible." }
+}

@@ -1,0 +1,43 @@
+/**
+ * Pact Console – design tokens aligned with evidence-viewer / pactprotocol.com
+ */
+:root {
+  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+
+  --bg-0: #05070d;
+  --bg-1: #070b14;
+  --bg-2: #0b1020;
+
+  --card-bg: rgba(255, 255, 255, 0.04);
+  --border-subtle: rgba(255, 255, 255, 0.08);
+
+  --text-0: rgba(255, 255, 255, 0.92);
+  --text-1: rgba(255, 255, 255, 0.62);
+
+  --accent-blue: #4fa3ff;
+  --accent-blue-hover: #2b7cff;
+}
+
+@keyframes upload-spin {
+  to { transform: rotate(360deg); }
+}
+
+/* Keep report within viewport; wrap long IDs and hashes */
+.pact-report {
+  box-sizing: border-box;
+  min-width: 0;
+  overflow-x: hidden;
+}
+.pact-report code {
+  word-break: break-all;
+  overflow-wrap: anywhere;
+}
+.pact-report table {
+  table-layout: fixed;
+  width: 100%;
+}
+.pact-report td,
+.pact-report th {
+  word-break: break-word;
+  overflow-wrap: break-word;
+}

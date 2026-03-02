@@ -1,0 +1,45 @@
+{
+  "section_0_cover": {
+    "report_schema_version": "pact-report/1.0",
+    "transcript_id": "tid-1",
+    "run_id": "run-1",
+    "generated_at": "2025-01-01T00:00:00.000Z",
+    "verified_at": "2025-01-01T00:00:00.000Z",
+    "disclosure_level": "internal",
+    "confidentiality_definition": "Internal",
+    "verifier_version": "0.1.0"
+  },
+  "section_1_executive_summary": { "status": "PAS_COMPATIBLE", "outcome": "ok", "narrative": "Ok" },
+  "section_1_proves_limits": {
+    "proves": ["PAS conformance result based on schema/signature/hash/checksum checks"],
+    "does_not_prove": ["Identity or authority of signers"]
+  },
+  "section_2_integrity": { "hash_chain": "VALID", "signatures_verified": 2, "signatures_total": 2, "final_hash_validation": "MATCH", "recompute_ok": true, "notes": [] },
+  "section_3_transcript_summary": { "intent_id": "i1", "protocol_version": "pas-transcript/1.0", "round_count": 2 },
+  "section_4_rounds": [
+    { "round_number": 1, "round_type": "intent", "timestamp": "2025-01-01T00:00:00.000Z", "signer": "5Kd3NBUAdBjnNrP2FQz6T5qR8vX1wY2Z3A4B6C7D8E9F0G1H2J", "signer_public_key_b58": "5Kd3NBUAdBjnNrP2FQz6T5qR8vX1wY2Z3A4B6C7D8E9F0G1H2J" },
+    { "round_number": 2, "round_type": "accept", "timestamp": "2025-01-01T00:00:01.000Z", "signer": "7Mn4OVBVeCkoOsQ3GRa7U6sS9wY2x3Z4A5B7C8D9E0F1G2H3I4K", "agent_id": "agent-2" }
+  ],
+  "section_5_adjudication": {
+    "dbl_determination": "NO_FAULT",
+    "required_next_actor": "—",
+    "required_action": "—",
+    "terminal": true,
+    "confidence_level": "HIGH",
+    "confidence_basis": { "evidence_completeness": "FULL", "signature_coverage": "FULL", "hash_chain": "VALID", "checksums": "VALID" },
+    "evidence_refs": []
+  },
+  "section_6_evidence_index": ["input/transcript.json", "manifest.json"],
+  "section_7_checksums": { "verified": true },
+  "section_8_manifest": { "transcript_hash": "abc123" },
+  "section_9_reproducibility": {
+    "bundle_digest_sha256": "deadbeef",
+    "transcript_final_hash": "abc123",
+    "pas_version": "1.0",
+    "verifier_version": "0.1.0",
+    "report_schema_version": "pact-report/1.0",
+    "report_content_hash": "hash123",
+    "statement": "Verification is reproducible."
+  },
+  "section_shareable_banner": false
+}

@@ -1,0 +1,30 @@
+{
+  "section_0_cover": {
+    "report_schema_version": "pact-report/1.0",
+    "transcript_id": "tid-1",
+    "run_id": "run-1",
+    "disclosure_level": "internal",
+    "verifier_version": "0.1.0"
+  },
+  "section_1_proves_limits": { "proves": ["PAS conformance"], "does_not_prove": ["Identity of signers"] },
+  "section_2_integrity": { "hash_chain": "VALID" },
+  "section_4_rounds": [
+    {
+      "round_number": 1,
+      "round_type": "intent",
+      "timestamp": "2025-01-01T00:00:00.000Z",
+      "signer": "5Kd3NBUAdBjnNrP2FQz…",
+      "signer_public_key_b58": "5Kd3NBUAdBjnNrP2FQz6T5qR8vX1wY2Z3A4B6C7D8E9F0G1H2J",
+      "signature_b58": "3Jx7kL9mN2pQ4rS6tU8vW0yZ1aB3cD5eF7gH9iJ2kL4mN6oP8qR0sT2uV4wX6yZ8"
+    }
+  ],
+  "section_5_adjudication": { "confidence_level": "HIGH", "confidence_basis": {} },
+  "section_8_attachments": {
+    "report_url": "http://localhost:4005/reports/bundle_abc",
+    "pdf_url": "http://localhost:4005/reports/bundle_abc.pdf",
+    "bundle_url": "http://localhost:4005/bundles/abc.zip",
+    "meta": "keep"
+  },
+  "section_9_reproducibility": { "report_content_hash": "hash123", "statement": "Reproducible." },
+  "section_shareable_banner": false
+}

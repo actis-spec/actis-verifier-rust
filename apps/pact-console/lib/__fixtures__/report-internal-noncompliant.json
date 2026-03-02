@@ -1,0 +1,11 @@
+{
+  "section_0_cover": { "disclosure_level": "internal", "verifier_version": "0.1.0" },
+  "section_1_proves_limits": { "proves": [], "does_not_prove": ["Checksums valid"] },
+  "section_2_integrity": { "hash_chain": "VALID", "checksums_ok": false },
+  "section_4_rounds": [
+    { "round_number": 1, "round_type": "intent", "timestamp": "", "signer": "7Mn4OVBVeCkoOsQ3GRa7U6sS9wY2x3Z4A5B7C8D9E0F1G2H3I4K", "public_key_b58": "7Mn4OVBVeCkoOsQ3GRa7U6sS9wY2x3Z4A5B7C8D9E0F1G2H3I4K" }
+  ],
+  "section_5_adjudication": { "confidence_level": "LOW" },
+  "section_8_attachments": { "report_url": "http://localhost:4005/reports/x", "pdf_url": "http://localhost:4005/reports/x.pdf", "meta": "keep" },
+  "section_9_reproducibility": { "report_content_hash": "h3", "statement": "Reproducible." }
+}

@@ -1,0 +1,80 @@
+{
+  "section_0_cover": {
+    "report_schema_version": "pact-report/1.0",
+    "transcript_id": "transcript-bd484c7de222aaf543aa8a724eb9b98d03b5742488c5a78dfdfcfd910849cf08",
+    "run_id": "run_5f9aca31-7749-41f8-9ea0-654f8e0d6d9d",
+    "generated_at": "2026-03-02T19:45:53.427Z",
+    "verified_at": "2026-03-02T19:45:53.404Z",
+    "disclosure_level": "shareable",
+    "confidentiality_definition": "Redacted shareable view: adjudication omitted, signers as fingerprints only; not for raw artifact download.",
+    "verifier_version": "0.2.1"
+  },
+  "section_1_executive_summary": {
+    "status": "PAS_COMPATIBLE",
+    "outcome": "Adjudication completed",
+    "money_moved": false,
+    "settlement_attempted": false,
+    "narrative": "Verification and stub adjudication applied."
+  },
+  "section_1_proves_limits": {
+    "proves": [
+      "Cryptographic integrity of the transcript (hash chain and signatures) for the bundle as submitted.",
+      "That the bundle layout and checksums match PAS required structure.",
+      "PAS conformance result based on schema/signature/hash/checksum checks (PAS_COMPATIBLE / PAS_PARTIAL / PAS_NONCOMPLIANT)."
+    ],
+    "does_not_prove": [
+      "Legal admissibility or evidentiary sufficiency in any jurisdiction.",
+      "Semantic correctness of the negotiation or intent.",
+      "Identity or authority of signers beyond the presence of valid signatures.",
+      "That the underlying negotiation or agreement was performed or honored."
+    ]
+  },
+  "section_2_integrity": {
+    "hash_chain": "VALID",
+    "signatures_verified": 1,
+    "signatures_total": 1,
+    "final_hash_validation": "MATCH",
+    "recompute_ok": true,
+    "notes": []
+  },
+  "section_3_transcript_summary": {
+    "transcript_id": "transcript-bd484c7de222aaf543aa8a724eb9b98d03b5742488c5a78dfdfcfd910849cf08",
+    "round_count": 1,
+    "intent_id": "pact-cloud-demo-intent-001",
+    "protocol_version": "pas-transcript/1.0"
+  },
+  "section_4_rounds": [
+    {
+      "round_number": 0,
+      "round_type": "intent",
+      "timestamp": "2023-11-14T22:13:20.000Z",
+      "signer": "redacted"
+    }
+  ],
+  "section_6_evidence_index": [
+    "input/transcript.json",
+    "manifest.json",
+    "checksums.sha256"
+  ],
+  "section_7_checksums": {
+    "verified": true
+  },
+  "section_8_manifest": {
+    "transcript_id": "transcript-bd484c7de222aaf543aa8a724eb9b98d03b5742488c5a78dfdfcfd910849cf08",
+    "transcript_hash": "e0bc1267de6fb5004b0f5e45a46ebb580a2b05b980ead71fb33a3659af8a0c88",
+    "package_format_version": "pas/1.0"
+  },
+  "section_9_appendix": {
+    "generated_at": "2026-03-02T19:45:53.427Z"
+  },
+  "section_9_reproducibility": {
+    "bundle_digest_sha256": "98eaa90a3ca191feefa76126336bd980ccd0980f638dc59cf0670b3dbeb43c19",
+    "transcript_final_hash": "e0bc1267de6fb5004b0f5e45a46ebb580a2b05b980ead71fb33a3659af8a0c88",
+    "pas_version": "pas/1.0",
+    "verifier_version": "0.2.1",
+    "report_schema_version": "pact-report/1.0",
+    "report_content_hash": "e8fc120eeb3a41b3f4b3f1d11498adb5e2dff1d1908a06e1426724c79fdd2722",
+    "statement": "Verification is reproducible from the bundle and verifier_version. Report content is reproducible from bundle_digest_sha256 + verifier_version + report_schema_version."
+  },
+  "section_shareable_banner": true
+}
