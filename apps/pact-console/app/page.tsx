@@ -52,7 +52,7 @@ export default function HomePage() {
       <section style={{ marginTop: "2rem" }}>
         <h2 style={sectionTitle}>What you get</h2>
         <ul style={list}>
-          <li>PAS status badge (Compatible / Partial / Noncompliant)</li>
+          <li>ACTIS status badge (Compatible / Partial / Noncompliant)</li>
           <li>Deterministic report + PDF</li>
           <li>Shareable view strips adjudication</li>
           <li>Offline enriched pack works in Evidence Viewer</li>

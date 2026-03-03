@@ -208,7 +208,7 @@ export function ReportRenderer({ model }: { model: ReportModel }) {
         <dl>
           <DlRow term="Bundle digest (SHA-256)" value={<code>{str(s9?.bundle_digest_sha256)}</code>} />
           <DlRow term="Transcript final hash" value={<code>{str(s9?.transcript_final_hash)}</code>} />
-          <DlRow term="PAS version" value={str(s9?.pas_version)} />
+          <DlRow term="ACTIS version" value={str(s9?.actis_version ?? (s9 as { pas_version?: string })?.pas_version)} />
           <DlRow term="Verifier version" value={str(s9?.verifier_version)} />
           <DlRow term="Report schema version" value={str(s9?.report_schema_version)} />
           <DlRow term="Report content hash" value={<code>{str(s9?.report_content_hash)}</code>} />

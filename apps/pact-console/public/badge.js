@@ -132,17 +132,17 @@
       })
       .then(function (data) {
         if (!data) return;
-        var status = data.pas_status;
-        if (status === "PAS_COMPATIBLE") {
+        var status = data.actis_status ?? data.pas_status;
+        if (status === "ACTIS_COMPATIBLE" || status === "PAS_COMPATIBLE") {
           pill.textContent = "Verified by Pact";
           pill.style.backgroundColor = "#22c55e";
           pill.style.color = "#fff";
-        } else if (status === "PAS_PARTIAL") {
-          pill.textContent = "PAS Partial";
+        } else if (status === "ACTIS_PARTIAL" || status === "PAS_PARTIAL") {
+          pill.textContent = "ACTIS Partial";
           pill.style.backgroundColor = "#eab308";
           pill.style.color = "#000";
-        } else if (status === "PAS_NONCOMPLIANT") {
-          pill.textContent = "PAS Noncompliant";
+        } else if (status === "ACTIS_NONCOMPLIANT" || status === "PAS_NONCOMPLIANT") {
+          pill.textContent = "ACTIS Noncompliant";
           pill.style.backgroundColor = "#dc2626";
           pill.style.color = "#fff";
         } else {

@@ -94,7 +94,7 @@ export function makeShareableReportModel(internal: ReportModel): ShareableReport
     ...(internal.section_0_cover as Record<string, unknown>),
     disclosure_level: "shareable" as const,
     confidentiality_definition:
-      "Redacted shareable view: adjudication omitted, signers as fingerprints only; not for raw artifact download.",
+      "Redacted shareable view: integrity verification details omitted, signers as fingerprints only; not for raw artifact download.",
   };
   out.section_0_cover = cover;
 

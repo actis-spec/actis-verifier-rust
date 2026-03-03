@@ -81,7 +81,7 @@ export interface Section7Checksums {
 export interface Section9Reproducibility {
   bundle_digest_sha256?: string;
   transcript_final_hash?: string;
-  pas_version?: string;
+  actis_version?: string;
   verifier_version?: string;
   report_schema_version?: string;
   report_content_hash?: string;

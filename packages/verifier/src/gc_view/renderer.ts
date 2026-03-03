@@ -42,7 +42,7 @@ async function computeTranscriptHashAsync(
 
 /**
  * Determine which constitution rules are applied based on verification results.
- * Maps to rule IDs from Constitution v1: DET-1, INT-1, INT-2, INT-3, LVSH-1, EVD-1, EVD-2, DBL-1, DBL-2, PAS-1, GC-1
+ * Maps to rule IDs from Constitution v1: DET-1, INT-1, INT-2, INT-3, LVSH-1, EVD-1, EVD-2, DBL-1, DBL-2, REP-1, GC-1
  */
 function determineRulesApplied(
   integrity: GCView["integrity"],
@@ -98,9 +98,9 @@ function determineRulesApplied(
     rules.push("DBL-2");
   }
   
-  // PAS-1: Passport & Reputation - applied if passport gating was used
+  // REP-1: Passport & Reputation - applied if passport gating was used
   if (passportGatingUsed) {
-    rules.push("PAS-1");
+    rules.push("REP-1");
   }
   
   // GC-1: GC View Interpretation - always applied (GC View is being generated)

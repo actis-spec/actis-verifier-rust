@@ -228,7 +228,7 @@ responsibility traceability
 
 10. Passport & Reputation Rule
 
-Rule ID: PAS-1
+Rule ID: REP-1
 
 Passport (reputation) state:
 

@@ -13,8 +13,8 @@ const DOCS_READINESS_URL =
 
 type VerifyPayload = {
   bundle_id: string;
-  pas_status: "PAS_COMPATIBLE" | "PAS_PARTIAL" | "PAS_NONCOMPLIANT";
-  pas_version?: string;
+  actis_status: "ACTIS_COMPATIBLE" | "ACTIS_PARTIAL" | "ACTIS_NONCOMPLIANT";
+  actis_version?: string;
   verified_at?: string;
   verifier_version?: string;
   report_schema_version?: string;
@@ -23,13 +23,13 @@ type VerifyPayload = {
   confidence_basis?: Record<string, unknown>;
 };
 
-function StatusPill({ status }: { status: VerifyPayload["pas_status"] }) {
+function StatusPill({ status }: { status: VerifyPayload["actis_status"] }) {
   const config =
-    status === "PAS_COMPATIBLE"
+    status === "ACTIS_COMPATIBLE"
       ? { label: "Verified by Pact", bg: "#22c55e", fg: "#fff" }
-      : status === "PAS_PARTIAL"
-        ? { label: "PAS Partial", bg: "#eab308", fg: "#000" }
-        : { label: "PAS Noncompliant", bg: "#dc2626", fg: "#fff" };
+      : status === "ACTIS_PARTIAL"
+        ? { label: "ACTIS Partial", bg: "#eab308", fg: "#000" }
+        : { label: "ACTIS Noncompliant", bg: "#dc2626", fg: "#fff" };
   return (
     <span
       style={{
@@ -92,10 +92,10 @@ function TechnicalDetails({ data }: { data: VerifyPayload }) {
           margin: 0,
         }}
       >
-        {data.pas_version != null && (
+        {data.actis_version != null && (
           <>
-            <dt style={{ color: "var(--text-muted, #6b7280)" }}>PAS version</dt>
-            <dd style={{ margin: 0, fontFamily: "monospace" }}>{data.pas_version}</dd>
+            <dt style={{ color: "var(--text-muted, #6b7280)" }}>ACTIS version</dt>
+            <dd style={{ margin: 0, fontFamily: "monospace" }}>{data.actis_version}</dd>
           </>
         )}
         {data.verified_at != null && (
@@ -195,7 +195,7 @@ export default async function VerifyPage({
       <p style={{ fontSize: "0.875rem", color: "var(--text-muted, #6b7280)", marginBottom: "1rem" }}>
         Bundle: <code style={{ fontFamily: "monospace", fontSize: "0.8125rem" }}>{data.bundle_id}</code>
       </p>
-      <StatusPill status={data.pas_status} />
+      <StatusPill status={data.actis_status} />
       <ProvesBlock />
       <TechnicalDetails data={data} />
     </div>

@@ -6,7 +6,7 @@
     "disclosure_level": "internal",
     "verifier_version": "0.1.0"
   },
-  "section_1_proves_limits": { "proves": ["PAS conformance"], "does_not_prove": ["Identity of signers"] },
+  "section_1_proves_limits": { "proves": ["ACTIS conformance"], "does_not_prove": ["Identity of signers"] },
   "section_2_integrity": { "hash_chain": "VALID" },
   "section_4_rounds": [
     {

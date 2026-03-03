@@ -6,12 +6,12 @@
     "generated_at": "2026-03-02T19:45:54.607Z",
     "verified_at": "2026-03-02T19:45:54.591Z",
     "disclosure_level": "internal",
-    "confidentiality_definition": "Full report for internal use: includes adjudication and full key identifiers.",
+    "confidentiality_definition": "Full report for internal use: includes integrity verification and full key identifiers.",
     "verifier_version": "0.2.1"
   },
   "section_1_executive_summary": {
-    "status": "PAS_PARTIAL",
-    "outcome": "Adjudication not run",
+    "status": "ACTIS_PARTIAL",
+    "outcome": "Integrity verification not run",
     "money_moved": false,
     "settlement_attempted": false,
     "narrative": "Transcript replay failed; Signature verification failed for round 0 (intent)"
@@ -19,8 +19,8 @@
   "section_1_proves_limits": {
     "proves": [
       "Cryptographic integrity of the transcript (hash chain and signatures) for the bundle as submitted.",
-      "That the bundle layout and checksums match PAS required structure.",
-      "PAS conformance result based on schema/signature/hash/checksum checks (PAS_COMPATIBLE / PAS_PARTIAL / PAS_NONCOMPLIANT)."
+      "That the bundle layout and checksums match ACTIS required structure.",
+      "ACTIS conformance result based on schema/signature/hash/checksum checks (ACTIS_COMPATIBLE / ACTIS_PARTIAL / ACTIS_NONCOMPLIANT)."
     ],
     "does_not_prove": [
       "Legal admissibility or evidentiary sufficiency in any jurisdiction.",
@@ -44,7 +44,7 @@
     "transcript_id": "transcript-bd484c7de222aaf543aa8a724eb9b98d03b5742488c5a78dfdfcfd910849cf08",
     "round_count": 1,
     "intent_id": "pact-cloud-demo-intent-001",
-    "protocol_version": "pas-transcript/1.0"
+    "protocol_version": "actis-transcript/1.0"
   },
   "section_4_rounds": [
     {
@@ -65,7 +65,7 @@
   "section_8_manifest": {
     "transcript_id": "transcript-bd484c7de222aaf543aa8a724eb9b98d03b5742488c5a78dfdfcfd910849cf08",
     "transcript_hash": "9419f24a3c8f74d07c39bd993547f843aad98997ca54321ee3a344b60ffbef37",
-    "package_format_version": "pas/1.0"
+    "package_format_version": "actis/1.0"
   },
   "section_9_appendix": {
     "generated_at": "2026-03-02T19:45:54.607Z"
@@ -73,7 +73,7 @@
   "section_9_reproducibility": {
     "bundle_digest_sha256": "a064e5a74e1fa0746f4810411ef5f50a527e107ee0d98e8c5d47836993a3bcf1",
     "transcript_final_hash": "9419f24a3c8f74d07c39bd993547f843aad98997ca54321ee3a344b60ffbef37",
-    "pas_version": "pas/1.0",
+    "actis_version": "actis/1.0",
     "verifier_version": "0.2.1",
     "report_schema_version": "pact-report/1.0",
     "report_content_hash": "1aca1df4a331788847eef0c0f964dfaf2aa08e2993ff85dee749cb2670e76554",

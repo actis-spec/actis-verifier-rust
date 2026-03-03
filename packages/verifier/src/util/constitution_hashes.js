@@ -12,8 +12,8 @@
  * Only hashes in this list are considered standard and safe for production use.
  */
 export const ACCEPTED_CONSTITUTION_HASHES = [
-    // Constitution v1.0 (standard) — must match hash of canonicalized packages/verifier/resources/CONSTITUTION_v1.md
-    "fadafe491aabc1dc0cc09164a2757cd812195c4f917b96521eb0ca1b089d52a4",
+    // Constitution v1.0 (standard) — must match hash of canonicalized packages/verifier/resources/CONSTITUTION_v1.md (REP-1 rule ID)
+    "5888ebecdd1066815aac5e8c9dbd83a412d8645d8d67349a739dd5381cec3c06",
 ];
 /**
  * Check if a constitution hash is accepted (standard)

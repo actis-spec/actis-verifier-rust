@@ -855,7 +855,7 @@ describe("GC View CLI", () => {
         expect(output.constitution.hash).toBe(loadConstitution().hash);
         
         // Verify rules_applied contains expected rule IDs
-        const expectedRules = ["DET-1", "INT-1", "INT-2", "INT-3", "LVSH-1", "EVD-1", "EVD-2", "DBL-1", "DBL-2", "PAS-1", "GC-1"];
+        const expectedRules = ["DET-1", "INT-1", "INT-2", "INT-3", "LVSH-1", "EVD-1", "EVD-2", "DBL-1", "DBL-2", "REP-1", "GC-1"];
         for (const rule of output.constitution.rules_applied) {
           expect(expectedRules).toContain(rule);
         }
