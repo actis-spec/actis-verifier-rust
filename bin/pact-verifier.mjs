@@ -22,6 +22,7 @@ const repoRoot = resolve(__dirname, "..");
 const verifierDist = join(repoRoot, "packages", "verifier", "dist", "cli");
 
 const subcommands = {
+  "actis-verify": join(verifierDist, "actis_verify.js"),
   "auditor-pack": join(verifierDist, "auditor_pack.js"),
   "auditor-pack-verify": join(verifierDist, "auditor_pack_verify.js"),
   "gc-view": join(verifierDist, "gc_view.js"),

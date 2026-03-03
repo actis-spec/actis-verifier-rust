@@ -1,0 +1,11 @@
+{
+  "actis_version": "1.0",
+  "integrity_status": "VALID",
+  "signatures_ok": true,
+  "hash_chain_ok": true,
+  "schema_ok": true,
+  "replay_ok": true,
+  "warnings": [],
+  "evidence_refs_checked_count": 3,
+  "files_hashed_count": 3
+}

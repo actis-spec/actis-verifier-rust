@@ -57,7 +57,7 @@ Complete index of all PACT documentation for easy reference.
 - **[architecture/PERFORMANCE.md](./architecture/PERFORMANCE.md)** - Performance considerations and optimization
 - **[architecture/PACT_GUARANTEES.md](./architecture/PACT_GUARANTEES.md)** - PACT guarantees and commitments
 - **[architecture/PACT_COMPATIBILITY.md](./architecture/PACT_COMPATIBILITY.md)** - Compatibility information
-- **[ACTIS.md](./ACTIS.md)** - ACTIS (Autonomous Coordination & Transaction Integrity Standard); conformance status and version fields
+- **[ACTIS.md](./ACTIS.md)** - ACTIS (Autonomous Coordination & Transaction Integrity Standard); canonical verification output, neutral-only (no DBL/Prophet/Passport); `pact-verifier actis-verify`
 
 ### Constitution & Governance
 - **[architecture/PACT_CONSTITUTION_V1.md](./architecture/PACT_CONSTITUTION_V1.md)** - Pact Constitution v1 (Rules of Evidence, DET-1, INT-1, DBL, LVSH)
