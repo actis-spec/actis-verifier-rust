@@ -1,9 +1,7 @@
 import Link from "next/link";
-import Script from "next/script";
+import { BadgeEmbed } from "@/components/BadgeEmbed";
 
-const DEMO_BUNDLE_ID =
-  process.env.NEXT_PUBLIC_DEMO_BUNDLE_ID ??
-  "bundle_98eaa90a3ca191feefa76126336bd980ccd0980f638dc59cf0670b3dbeb43c19";
+const DEMO_BUNDLE_ID = process.env.NEXT_PUBLIC_PACT_DEMO_BUNDLE_ID ?? "";
 
 const DOCS_READINESS_URL =
   process.env.NEXT_PUBLIC_DOCS_READINESS_URL ??
@@ -14,6 +12,8 @@ const list = { margin: 0, paddingLeft: "1.25rem", fontSize: "0.9375rem", lineHei
 const linkStyle = { color: "var(--accent-blue, #2563eb)", textDecoration: "underline", fontSize: "0.9375rem" };
 
 export default function HomePage() {
+  const hasDemoBundle = DEMO_BUNDLE_ID.length > 0;
+
   return (
     <div style={{ maxWidth: 560, margin: "0 auto", padding: "2rem 1.5rem" }}>
       {/* 1) Hero */}
@@ -34,10 +34,14 @@ export default function HomePage() {
           <li>Regulatory compliance</li>
         </ul>
         <p style={{ fontSize: "0.9375rem", marginTop: "0.5rem", marginBottom: 0 }}>
-          <Link href={`/verify/${encodeURIComponent(DEMO_BUNDLE_ID)}`} style={linkStyle}>
-            View demo verification
-          </Link>
-          {" · "}
+          {hasDemoBundle ? (
+            <>
+              <Link href={`/verify/${encodeURIComponent(DEMO_BUNDLE_ID)}`} style={linkStyle}>
+                View demo verification
+              </Link>
+              {" · "}
+            </>
+          ) : null}
           <a href={DOCS_READINESS_URL} target="_blank" rel="noopener noreferrer" style={linkStyle}>
             Institutional Readiness
           </a>
@@ -55,30 +59,31 @@ export default function HomePage() {
         </ul>
       </section>
 
-      {/* 4) Live trust surface */}
+      {/* 4) Live trust surface — only when demo bundle is set */}
       <section style={{ marginTop: "2rem" }}>
         <h2 style={sectionTitle}>Live trust surface</h2>
-        <p style={{ fontSize: "0.9375rem", color: "var(--text-1)", marginBottom: "0.75rem" }}>
-          Verification badge for a known demo bundle:
-        </p>
-        <div style={{ marginBottom: "0.5rem" }}>
-          <Script
-            src="/badge.js"
-            data-bundle={DEMO_BUNDLE_ID}
-            data-theme="dark"
-            data-size="md"
-            strategy="afterInteractive"
-          />
-        </div>
-        <Link href={`/verify/${encodeURIComponent(DEMO_BUNDLE_ID)}`} style={linkStyle}>
-          View verification page
-        </Link>
+        {hasDemoBundle ? (
+          <>
+            <p style={{ fontSize: "0.9375rem", color: "var(--text-1)", marginBottom: "0.75rem" }}>
+              Verification badge for a known demo bundle:
+            </p>
+            <BadgeEmbed bundleId={DEMO_BUNDLE_ID} />
+            <Link href={`/verify/${encodeURIComponent(DEMO_BUNDLE_ID)}`} style={linkStyle}>
+              View verification page
+            </Link>
+          </>
+        ) : (
+          <p style={{ fontSize: "0.9375rem", color: "var(--text-muted, #6b7280)" }}>
+            Set <code style={{ fontFamily: "monospace", fontSize: "0.8125rem" }}>NEXT_PUBLIC_PACT_DEMO_BUNDLE_ID</code> to
+            enable demo verification.
+          </p>
+        )}
       </section>
 
       {/* CTAs */}
       <section style={{ marginTop: "2.5rem", display: "flex", flexWrap: "wrap", gap: "0.75rem" }}>
         <Link
-          href="/upload"
+          href="/bundles/upload"
           style={{
             display: "inline-block",
             padding: "0.625rem 1.25rem",
@@ -92,21 +97,23 @@ export default function HomePage() {
         >
           Upload bundle
         </Link>
-        <Link
-          href={`/verify/${encodeURIComponent(DEMO_BUNDLE_ID)}`}
-          style={{
-            display: "inline-block",
-            padding: "0.625rem 1.25rem",
-            border: "1px solid var(--border-subtle, #d1d5db)",
-            borderRadius: 6,
-            color: "var(--accent-blue, #2563eb)",
-            textDecoration: "none",
-            fontSize: "0.9375rem",
-            fontWeight: 500,
-          }}
-        >
-          View demo verification
-        </Link>
+        {hasDemoBundle && (
+          <Link
+            href={`/verify/${encodeURIComponent(DEMO_BUNDLE_ID)}`}
+            style={{
+              display: "inline-block",
+              padding: "0.625rem 1.25rem",
+              border: "1px solid var(--border-subtle, #d1d5db)",
+              borderRadius: 6,
+              color: "var(--accent-blue, #2563eb)",
+              textDecoration: "none",
+              fontSize: "0.9375rem",
+              fontWeight: 500,
+            }}
+          >
+            View demo verification
+          </Link>
+        )}
       </section>
     </div>
   );

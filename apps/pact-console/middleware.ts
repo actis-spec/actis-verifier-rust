@@ -10,11 +10,15 @@ export function middleware(request: NextRequest) {
     return NextResponse.next();
   }
 
-  // Require auth for /bundles, /share, /api/* (except /api/login)
+  // Public verify is intentionally unauthenticated.
+  const isPublicApi =
+    path.startsWith("/api/public/verify") || path.startsWith("/api/public/badge");
+
+  // Require auth for /bundles, /share, /api/* (except /api/login and public verify/badge)
   const needsAuth =
     path.startsWith("/bundles") ||
     path.startsWith("/share") ||
-    (path.startsWith("/api") && path !== "/api/login");
+    (path.startsWith("/api") && path !== "/api/login" && !isPublicApi);
 
   if (!needsAuth) {
     return NextResponse.next();
@@ -36,5 +40,5 @@ export function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/bundles/:path*", "/share/:path*", "/api/:path*", "/login", "/"],
+  matcher: ["/bundles/:path*", "/share/:path*", "/api/:path*", "/verify/:path*", "/login", "/"],
 };

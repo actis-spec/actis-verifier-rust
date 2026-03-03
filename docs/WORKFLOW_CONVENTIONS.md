@@ -37,3 +37,50 @@ pnpm -C packages/verifier build
 ./design_partner_bundle/verify_all.sh
 pnpm evidence-viewer:dev
 ```
+
+## 3. Running Pact Cloud and Console from separate worktrees
+
+You can run the **Pact Cloud** service from one worktree and the **Pact Console** app from another. Each runs from its own repo root.
+
+**Pact Cloud (pact-cloud-worktree):** Ensure `services/pact-cloud` exists (it is in the repo). If your worktree was created before `services/pact-cloud` was added, run `git pull` or merge from the branch that has it so the folder appears. Then:
+
+```bash
+cd /path/to/pact-cloud-worktree
+./scripts/run-cloud-from-worktree.sh
+```
+
+Or run step by step (use `-C` so you don’t rely on `--filter`):
+
+```bash
+cd /path/to/pact-cloud-worktree
+export PNPM_NO_INTERACTIVE=1
+pnpm install
+pnpm -C packages/prophet build
+pnpm -C packages/verifier build
+pnpm -C services/pact-cloud dev
+```
+
+If you prefer filter-based commands and your pnpm is stable:
+
+```bash
+cd /path/to/pact-cloud-worktree
+PNPM_NO_INTERACTIVE=1 pnpm install
+pnpm --filter @pact/prophet build
+pnpm --filter @pact/verifier build
+pnpm --filter @pact/pact-cloud dev
+```
+
+- Cloud API: `http://localhost:4005` (default).
+
+**Pact Console (pact-console-worktree):**
+
+```bash
+cd /path/to/pact-console-worktree
+pnpm install
+# Ensure .env has PACT_API_BASE_URL=http://localhost:4005 (and optionally NEXT_PUBLIC_PACT_DEMO_BUNDLE_ID)
+pnpm --filter @pact/pact-console dev
+```
+
+- Console: `http://localhost:3000` (default). It will call the cloud at `PACT_API_BASE_URL`.
+
+**Why:** Lets you develop cloud and console in parallel without running the full monorepo in one place. Keep cloud running in one terminal and console in another; both worktrees can be different clones or worktrees of the same repo.
