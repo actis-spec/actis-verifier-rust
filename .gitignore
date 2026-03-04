@@ -86,3 +86,6 @@ packages/passport/src/__tests__/storage-fallback.test.ts
 # Pact Console build artifacts
 apps/pact-console/.next/
 apps/pact-console/.next/**
+
+# Pact Cloud local DB
+services/pact-cloud/pact_cloud.db
