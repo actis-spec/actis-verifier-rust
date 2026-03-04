@@ -36,6 +36,17 @@ export interface ShareResponse {
   bundle: BundleResponse;
 }
 
+/** GET /v1/verify/:bundleId response (public verify summary). */
+export interface VerifySummaryResponse {
+  bundle_id: string;
+  actis_status: "ACTIS_VERIFIED" | "ACTIS_PARTIAL" | "ACTIS_NONCOMPLIANT";
+  actis_version?: string;
+  verified_at?: string;
+  verifier_version?: string;
+  report_schema_version?: string;
+  report_content_hash?: string;
+}
+
 /**
  * Report model (sections we render). Typed as any for now; sections listed for reference.
  * - section_0_cover

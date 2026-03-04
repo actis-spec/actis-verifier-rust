@@ -1,5 +1,5 @@
 /**
- * Embeddable "Verified by Pact" badge.
+ * Embeddable ACTIS verification badge.
  * No build step; load as static script. Config via script tag data-* attributes.
  * data-console-base overrides default (https://pact.cloud). Click opens consoleBase/verify/<bundleId>.
  */
@@ -132,9 +132,10 @@
       })
       .then(function (data) {
         if (!data) return;
+        // Prefer actis_status; map legacy pas_status for display
         var status = data.actis_status ?? data.pas_status;
-        if (status === "ACTIS_COMPATIBLE" || status === "PAS_COMPATIBLE") {
-          pill.textContent = "Verified by Pact";
+        if (status === "ACTIS_VERIFIED" || status === "ACTIS_COMPATIBLE" || status === "PAS_COMPATIBLE") {
+          pill.textContent = "ACTIS Verified";
           pill.style.backgroundColor = "#22c55e";
           pill.style.color = "#fff";
         } else if (status === "ACTIS_PARTIAL" || status === "PAS_PARTIAL") {

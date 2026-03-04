@@ -65,43 +65,62 @@ echo "  Extracted to: $WORK_DIR" >&2
 echo "" >&2
 
 # -----------------------------------------------------------------------------
-# Step 2: Perform semantic tamper (modify gc_view.json)
+# Step 2: Choose tamper target (ACTIS optional layout: optional/pact/derived/ or derived/)
 # -----------------------------------------------------------------------------
 echo "Step 2: Performing semantic tamper..." >&2
-echo "  Target: derived/gc_view.json" >&2
-echo "  Change: executive_summary.status = 'TAMPERED_STATUS'" >&2
 
-GC_VIEW_FILE="$WORK_DIR/derived/gc_view.json"
+TAMPER_TARGET=""
+for p in optional/pact/derived/gc_view.json derived/gc_view.json optional/pact/derived/judgment.json derived/judgment.json; do
+    if [ -f "$WORK_DIR/$p" ]; then
+        TAMPER_TARGET="$p"
+        break
+    fi
+done
 
-if [ ! -f "$GC_VIEW_FILE" ]; then
-    echo "ERROR: gc_view.json not found in auditor pack" >&2
+if [ -z "$TAMPER_TARGET" ]; then
+    echo "ERROR: No tamper target found. Expected one of:" >&2
+    echo "  optional/pact/derived/gc_view.json" >&2
+    echo "  derived/gc_view.json" >&2
+    echo "  optional/pact/derived/judgment.json" >&2
+    echo "  derived/judgment.json" >&2
     exit 1
 fi
 
+TAMPER_FILE="$WORK_DIR/$TAMPER_TARGET"
+echo "  Target: $TAMPER_TARGET" >&2
+
 # Use node to perform the JSON modification (maintains valid JSON)
-node -e "
+if echo "$TAMPER_TARGET" | grep -q 'gc_view\.json'; then
+    echo "  Change: executive_summary.status = 'TAMPERED_STATUS'" >&2
+    node -e "
 const fs = require('fs');
-const path = '$GC_VIEW_FILE';
+const path = process.argv[1];
 const data = JSON.parse(fs.readFileSync(path, 'utf8'));
-
-// Semantic tamper: change the outcome status
-const originalStatus = data.executive_summary.status;
-data.executive_summary.status = 'TAMPERED_STATUS';
-
-// Also tamper the gc_takeaways to make it more obvious
-if (data.gc_takeaways) {
-    data.gc_takeaways.approval_risk = 'TAMPERED';
-}
-
+const originalStatus = data.executive_summary && data.executive_summary.status;
+if (data.executive_summary) data.executive_summary.status = 'TAMPERED_STATUS';
+if (data.gc_takeaways) data.gc_takeaways.approval_risk = 'TAMPERED';
 fs.writeFileSync(path, JSON.stringify(data, null, 2));
-console.error('  Original status: ' + originalStatus);
+console.error('  Original status: ' + (originalStatus || 'N/A'));
 console.error('  Tampered status: TAMPERED_STATUS');
-"
+" "$TAMPER_FILE"
+else
+    echo "  Change: dblDetermination = 'TAMPERED_STATUS'" >&2
+    node -e "
+const fs = require('fs');
+const path = process.argv[1];
+const data = JSON.parse(fs.readFileSync(path, 'utf8'));
+const original = data.dblDetermination;
+data.dblDetermination = 'TAMPERED_STATUS';
+fs.writeFileSync(path, JSON.stringify(data, null, 2));
+console.error('  Original dblDetermination: ' + (original || 'N/A'));
+console.error('  Tampered: TAMPERED_STATUS');
+" "$TAMPER_FILE"
+fi
 
 echo "" >&2
 
-# NOTE: We do NOT tamper manifest.prophet_snapshot_hash. Semantic tamper = gc_view only.
-# Prophet snapshot and its hash stay correct; prophet_hash_ok must remain true on verify.
+# NOTE: We do NOT tamper manifest.prophet_snapshot_hash or constitution. Semantic tamper = derived artifact only.
+# Prophet snapshot and constitution hashes stay correct so the mismatch is recompute (derived vs transcript), not constitution.
 
 # -----------------------------------------------------------------------------
 # Step 3: Recompute checksums (simulate sophisticated attacker)
@@ -180,7 +199,7 @@ if [ "$OK_VALUE" = "false" ] && [ "$RECOMPUTE_OK" = "false" ]; then
     echo "==============================================================================" >&2
     echo "" >&2
     echo "  Attack Summary:" >&2
-    echo "    - Semantic tamper: gc_view.json status changed to 'TAMPERED_STATUS'" >&2
+    echo "    - Semantic tamper: derived artifact changed (e.g. optional/pact/derived/gc_view.json or judgment.json)" >&2
     echo "    - Checksums: Recomputed by attacker (checksums_ok=$CHECKSUMS_OK)" >&2
     echo "    - Recompute: FAILED - derived artifacts don't match transcript" >&2
     echo "" >&2
@@ -188,7 +207,7 @@ if [ "$OK_VALUE" = "false" ] && [ "$RECOMPUTE_OK" = "false" ]; then
     echo "    - Checksum-only verification: INSUFFICIENT (would have passed)" >&2
     echo "    - Recompute verification:     SOVEREIGN PROOF (detected tamper)" >&2
     echo "" >&2
-    echo "  The verifier recomputed gc_view.json from the original transcript" >&2
+    echo "  The verifier recomputed the derived artifact from the original transcript" >&2
     echo "  and detected that the packaged version was modified." >&2
     echo "" >&2
 

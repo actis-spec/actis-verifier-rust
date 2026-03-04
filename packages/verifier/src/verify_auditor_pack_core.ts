@@ -33,8 +33,9 @@ const REQUIRED_FILES = [
   "derived/insurer_summary.json",
 ];
 
-/** Expected constitution paths (primary first, optional fallbacks). Match against normalized names. */
+/** Expected constitution paths (primary first, optional/ACTIS fallbacks). Match against normalized names. */
 const CONSTITUTION_CANDIDATE_PATHS = [
+  "optional/pact/constitution/CONSTITUTION_v1.md",
   "constitution/CONSTITUTION_v1.md",
   "CONSTITUTION_v1.md",
   "don/constitution/PACT_CONSTITUTION_V1.md",
@@ -69,6 +70,32 @@ function getFileByNormalizedName(
   path: string
 ): JSZip.JSZipObject | undefined {
   return map.get(normalizeZipEntryName(path));
+}
+
+/** Get required file by legacy path or optional/pact/ path (ACTIS layout). */
+function getRequiredFile(
+  map: Map<string, JSZip.JSZipObject>,
+  path: string
+): JSZip.JSZipObject | undefined {
+  return (
+    getFileByNormalizedName(map, path) ??
+    (path.startsWith("derived/") ? getFileByNormalizedName(map, "optional/pact/" + path) : undefined)
+  );
+}
+
+/** Get required file and the actual path (key) used in the pack, for mismatch messages. */
+function getRequiredFileWithPath(
+  map: Map<string, JSZip.JSZipObject>,
+  path: string
+): { file: JSZip.JSZipObject; path: string } | undefined {
+  const file = getFileByNormalizedName(map, path);
+  if (file) return { file, path };
+  if (path.startsWith("derived/")) {
+    const alt = "optional/pact/" + path;
+    const altFile = getFileByNormalizedName(map, alt);
+    if (altFile) return { file: altFile, path: alt };
+  }
+  return undefined;
 }
 
 /**
@@ -232,7 +259,7 @@ async function verifyAuditorPackFromBytesInternal(
 
     const missingFiles: string[] = [];
     for (const requiredFile of REQUIRED_FILES) {
-      if (!getFileByNormalizedName(fileMap, requiredFile)) missingFiles.push(requiredFile);
+      if (!getRequiredFile(fileMap, requiredFile)) missingFiles.push(requiredFile);
     }
     const constitutionFile = getConstitutionFile(fileMap);
     if (!constitutionFile) {
@@ -310,7 +337,7 @@ async function verifyAuditorPackFromBytesInternal(
     const transcript: TranscriptV4 = JSON.parse(transcriptContent);
 
     // When pack contains Prophet snapshot, parse it once so recomputed gc_view and insurer_summary include prophet block (deterministic match).
-    const prophetFileForRecompute = getFileByNormalizedName(fileMap, "derived/prophet_snapshot_v1.json");
+    const prophetFileForRecompute = getRequiredFile(fileMap, "derived/prophet_snapshot_v1.json");
     let packedProphetSnapshot: ProphetSnapshotV1 | null = null;
     if (prophetFileForRecompute) {
       const prophetContentForRecompute = await prophetFileForRecompute.async("string");
@@ -361,8 +388,8 @@ async function verifyAuditorPackFromBytesInternal(
       );
     }
 
-    const originalGcViewFile = getFileByNormalizedName(fileMap, "derived/gc_view.json")!;
-    const originalGcViewContent = await originalGcViewFile.async("string");
+    const gcViewEntry = getRequiredFileWithPath(fileMap, "derived/gc_view.json")!;
+    const originalGcViewContent = await gcViewEntry.file.async("string");
     let strippedRecomputedGcView = stripNondeterministic(recomputedGcView as unknown as Record<string, unknown>, "gc_view");
     let strippedOriginalGcView = stripNondeterministic(JSON.parse(originalGcViewContent), "gc_view");
     if (allowNonstandard) {
@@ -383,12 +410,12 @@ async function verifyAuditorPackFromBytesInternal(
     const originalGcViewHash = await sha256Async(originalGcViewCanonical);
     if (recomputedGcViewHash !== originalGcViewHash) {
       recomputeMismatches.push(
-        `derived/gc_view.json mismatch after canonicalization (recomputed: ${recomputedGcViewHash.substring(0, 16)}..., original: ${originalGcViewHash.substring(0, 16)}...)`
+        `${gcViewEntry.path} mismatch after canonicalization (recomputed: ${recomputedGcViewHash.substring(0, 16)}..., original: ${originalGcViewHash.substring(0, 16)}...)`
       );
     }
 
-    const originalJudgmentFile = getFileByNormalizedName(fileMap, "derived/judgment.json")!;
-    const originalJudgmentContent = await originalJudgmentFile.async("string");
+    const judgmentEntry = getRequiredFileWithPath(fileMap, "derived/judgment.json")!;
+    const originalJudgmentContent = await judgmentEntry.file.async("string");
     const strippedRecomputedJudgment = stripNondeterministic(
       recomputedJudgment as unknown as Record<string, unknown>,
       "judgment"
@@ -400,7 +427,7 @@ async function verifyAuditorPackFromBytesInternal(
     const originalJudgmentHash = await sha256Async(originalJudgmentCanonical);
     if (recomputedJudgmentHash !== originalJudgmentHash) {
       recomputeMismatches.push(
-        `derived/judgment.json mismatch after canonicalization (recomputed: ${recomputedJudgmentHash.substring(0, 16)}..., original: ${originalJudgmentHash.substring(0, 16)}...)`
+        `${judgmentEntry.path} mismatch after canonicalization (recomputed: ${recomputedJudgmentHash.substring(0, 16)}..., original: ${originalJudgmentHash.substring(0, 16)}...)`
       );
     }
 
@@ -410,8 +437,8 @@ async function verifyAuditorPackFromBytesInternal(
       recomputedJudgment,
       packedProphetSnapshot ?? undefined
     );
-    const originalInsurerSummaryFile = getFileByNormalizedName(fileMap, "derived/insurer_summary.json")!;
-    const originalInsurerSummaryContent = await originalInsurerSummaryFile.async("string");
+    const insurerSummaryEntry = getRequiredFileWithPath(fileMap, "derived/insurer_summary.json")!;
+    const originalInsurerSummaryContent = await insurerSummaryEntry.file.async("string");
     const strippedRecomputedInsurerSummary = stripNondeterministic(
       recomputedInsurerSummary as unknown as Record<string, unknown>,
       "insurer_summary"
@@ -423,12 +450,12 @@ async function verifyAuditorPackFromBytesInternal(
     const originalInsurerSummaryHash = await sha256Async(originalInsurerSummaryCanonical);
     if (recomputedInsurerSummaryHash !== originalInsurerSummaryHash) {
       recomputeMismatches.push(
-        `derived/insurer_summary.json mismatch after canonicalization (recomputed: ${recomputedInsurerSummaryHash.substring(0, 16)}..., original: ${originalInsurerSummaryHash.substring(0, 16)}...)`
+        `${insurerSummaryEntry.path} mismatch after canonicalization (recomputed: ${recomputedInsurerSummaryHash.substring(0, 16)}..., original: ${originalInsurerSummaryHash.substring(0, 16)}...)`
       );
     }
 
     let outcomeEventsContent: string | null = null;
-    const outcomeEventsFile = getFileByNormalizedName(fileMap, "derived/outcome_events.json");
+    const outcomeEventsFile = getRequiredFile(fileMap, "derived/outcome_events.json");
     if (outcomeEventsFile) {
       outcomeEventsContent = await outcomeEventsFile.async("string");
       const outcomeEventsErr = validateOutcomeEventsPack(outcomeEventsContent);
@@ -499,7 +526,7 @@ async function verifyAuditorPackFromBytesInternal(
       recomputedSnapshotHash = await sha256Async(canonicalSnapshotString(recomputedSnapshot));
     }
 
-    const prophetFile = getFileByNormalizedName(fileMap, "derived/prophet_snapshot_v1.json");
+    const prophetFile = getRequiredFile(fileMap, "derived/prophet_snapshot_v1.json");
     if (prophetFile) {
       report.prophet_present = true;
       try {

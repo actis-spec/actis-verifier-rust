@@ -4,7 +4,7 @@
  * This module must never use PACT_API_BASE_URL — all fetches go to /api/* so the proxy is always used.
  */
 
-import type { ApiResult, AdjudicateResponse, BundleResponse, ShareResponse } from "./types";
+import type { ApiResult, AdjudicateResponse, BundleResponse, ShareResponse, VerifySummaryResponse } from "./types";
 
 /** Base URL for the Next.js app (Server Components need absolute URLs for fetch). Not used in browser. */
 const CONSOLE_APP_BASE =
@@ -95,4 +95,9 @@ export async function getBundle(bundleId: string, init?: RequestInit): Promise<A
 /** GET /api/share/:bundleId — returns { disclosure_level: "shareable", bundle }. */
 export async function getShareable(bundleId: string, init?: RequestInit): Promise<ApiResult<ShareResponse>> {
   return pactFetch<ShareResponse>(`/api/share/${encodeURIComponent(bundleId)}`, init);
+}
+
+/** GET /api/public/verify/:bundleId — public verify summary (actis_status, etc.). No auth. */
+export async function getVerifySummary(bundleId: string, init?: RequestInit): Promise<ApiResult<VerifySummaryResponse>> {
+  return pactFetch<VerifySummaryResponse>(`/api/public/verify/${encodeURIComponent(bundleId)}`, init);
 }

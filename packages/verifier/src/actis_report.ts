@@ -4,7 +4,7 @@
  * No DBL, Prophet, Passport, insurer summary, or other Pact-specific outputs.
  */
 
-import type { TranscriptV4 } from "./util/transcript_types.js";
+import type { TranscriptV4, FailureEvent } from "./util/transcript_types.js";
 import { replayTranscriptV4 } from "./util/replay.js";
 import { getTranscriptHashCanonical } from "./util/transcript_hash.js";
 import { hashTranscriptCanonical } from "./util/transcript_hash.js";
@@ -23,6 +23,7 @@ export interface ActisVerificationReport {
   warnings: string[];
   evidence_refs_checked_count?: number;
   files_hashed_count?: number;
+  failure_event?: FailureEvent;
 }
 
 function defaultSha256(s: string): Promise<string> {
@@ -97,6 +98,7 @@ export async function buildActisReport(
     schema_ok,
     replay_ok,
     warnings,
+    failure_event: transcript.failure_event,
   };
 
   if (replayResult.signature_verifications !== undefined) {

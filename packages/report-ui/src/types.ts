@@ -89,6 +89,17 @@ export interface Section9Reproducibility {
   [key: string]: unknown;
 }
 
+export interface SectionFailureEvent {
+  code?: string;
+  stage?: string;
+  fault_domain?: string;
+  terminality?: string;
+  evidence_refs?: string[];
+  timestamp?: number;
+  transcript_hash?: string;
+  [key: string]: unknown;
+}
+
 export interface ReportModel {
   section_0_cover: Section0Cover;
   section_1_executive_summary: Section1ExecutiveSummary;
@@ -101,6 +112,7 @@ export interface ReportModel {
   section_7_checksums?: Section7Checksums;
   section_8_manifest?: Record<string, unknown>;
   section_9_reproducibility?: Section9Reproducibility;
+  section_failure_event?: SectionFailureEvent;
   section_shareable_banner?: boolean;
   [key: string]: unknown;
 }

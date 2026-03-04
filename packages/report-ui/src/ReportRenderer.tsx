@@ -155,6 +155,19 @@ export function ReportRenderer({ model }: { model: ReportModel }) {
         </Section>
       )}
 
+      {model.section_failure_event != null && (
+        <Section title="Failure Event (Section Failure)">
+          <dl>
+            <DlRow term="Code" value={str(model.section_failure_event.code)} />
+            <DlRow term="Stage" value={str(model.section_failure_event.stage)} />
+            <DlRow term="Fault domain" value={str(model.section_failure_event.fault_domain)} />
+            <DlRow term="Terminality" value={str(model.section_failure_event.terminality)} />
+            <DlRow term="Timestamp" value={str(model.section_failure_event.timestamp)} />
+            <DlRow term="Transcript hash (claimed)" value={<code>{str(model.section_failure_event.transcript_hash)}</code>} />
+          </dl>
+        </Section>
+      )}
+
       <Section title="Evidence Index (Section 6)">
         <ul>
           {s6.map((path, i) => (
