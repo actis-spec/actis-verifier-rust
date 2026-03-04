@@ -57,7 +57,7 @@ Complete index of all PACT documentation for easy reference.
 - **[architecture/PERFORMANCE.md](./architecture/PERFORMANCE.md)** - Performance considerations and optimization
 - **[architecture/PACT_GUARANTEES.md](./architecture/PACT_GUARANTEES.md)** - PACT guarantees and commitments
 - **[architecture/PACT_COMPATIBILITY.md](./architecture/PACT_COMPATIBILITY.md)** - Compatibility information
-- **[ACTIS_STANDARD_v1.md](./ACTIS_STANDARD_v1.md)** - ACTIS v1 normative entrypoint (integrity + replay; no blame, reputation, risk, settlement). See also [ACTIS.md](./ACTIS.md) for a short overview and links.
+- **[ACTIS.md](./ACTIS.md)** - ACTIS (Autonomous Coordination & Transaction Integrity Standard); canonical verification output, neutral-only (no DBL/Prophet/Passport); `pact-verifier actis-verify`
 
 ### Constitution & Governance
 - **[architecture/PACT_CONSTITUTION_V1.md](./architecture/PACT_CONSTITUTION_V1.md)** - Pact Constitution v1 (Rules of Evidence, DET-1, INT-1, DBL, LVSH)
@@ -108,11 +108,6 @@ Complete index of all PACT documentation for easy reference.
 - [versions/v4/POLICY.md](./versions/v4/POLICY.md) - Policy-as-Code v4 (deterministic constraint system)
 - [versions/v3/GETTING_STARTED.md](./versions/v3/GETTING_STARTED.md) - Policy basics (v3)
 - [versions/v2/V2_FOUNDATION.md](./versions/v2/V2_FOUNDATION.md) - Executable policies (v2)
-
-### ACTIS (integrity standard)
-- [ACTIS_STANDARD_v1.md](./ACTIS_STANDARD_v1.md) - ACTIS v1 normative entrypoint (integrity + replay; no blame, reputation, risk, settlement)
-- [ACTIS.md](./ACTIS.md) - Short overview and links
-- [versions/v4/ACTIS_AUDITOR_PACK.md](./versions/v4/ACTIS_AUDITOR_PACK.md) - Auditor pack core vs optional attachments
 
 ### Transcripts
 - [versions/v4/STATUS.md](./versions/v4/STATUS.md) - v4 Transcripts (Proof of Negotiation, hash-linked)
