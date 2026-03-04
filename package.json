@@ -63,6 +63,7 @@
     "evidence-viewer:build": "pnpm --filter @pact/prophet build && pnpm --filter @pact/evidence-viewer build",
     "evidence-viewer:demo-packs": "pnpm --filter @pact/verifier build && bash ./bin/copy_demo_packs_to_viewer.sh",
     "demo:prophet": "bash scripts/demo-prophet.sh",
+    "demo:full": "bash scripts/demo_full.sh",
     "prophet:from-pack": "node scripts/prophet_from_pack.mjs",
     "evidence-viewer:regen-packs": "pnpm verifier:build && ./scripts/regenerate-pack-gc-view.sh design_partner_bundle/demo/h5-golden/policy_abort/auditor_pack_101.zip design_partner_bundle/demo/h5-golden/timeout/auditor_pack_timeout.zip design_partner_bundle/demo/h5-golden/success/auditor_pack_success.zip",
     "pact:replay": "tsx packages/sdk/src/cli/replay.ts",
