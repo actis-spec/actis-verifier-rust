@@ -25,4 +25,7 @@ pub enum VerifierError {
 
     #[error("Missing required file in bundle: {0}")]
     MissingFile(String),
+
+    #[error("Bundle security: {0}")]
+    BundleSecurity(String),
 }

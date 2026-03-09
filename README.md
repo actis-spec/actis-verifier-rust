@@ -7,9 +7,10 @@ This is an **independent implementation** of ACTIS v1.0. It does not use or impo
 ## What it does
 
 - Opens an ACTIS bundle (ZIP) and checks for required files: `input/transcript.json`, `manifest.json` (optional), `checksums.sha256`
+- Enforces bundle security: rejects duplicate entry paths, path traversal (`../`, absolute paths, drive prefixes), and symlink entries
 - Validates the transcript against ACTIS structural requirements (version, required fields, rounds)
 - Verifies the hash chain (genesis from `intent_id:created_at_ms`, round hashes, final hash)
-- Verifies Ed25519 signatures over each round’s envelope hash
+- Verifies Ed25519 signatures over each round’s envelope hash (the 64-character hex string is decoded to 32 bytes; the signature is verified over those 32 bytes, per ACTIS_COMPATIBILITY §4)
 - Verifies file checksums from `checksums.sha256` (strict format: 64 hex, two spaces, path)
 - Derives `actis_status` (ACTIS_COMPATIBLE / ACTIS_PARTIAL / ACTIS_NONCOMPLIANT) and deprecated `integrity_status` (VALID / INDETERMINATE / TAMPERED)
 - Prints a single JSON report to stdout
@@ -70,7 +71,7 @@ Example output:
 
 ## Running the official ACTIS conformance corpus
 
-You can run all official ACTIS v1.0 test vectors (tv-001 through tv-008) using a local clone of the ACTIS spec repository. The verifier discovers the corpus from `expected_results.json`; no manual path wiring is required.
+You can run all official ACTIS v1.0 test vectors (tv-001 through tv-011) using a local clone of the ACTIS spec repository. The verifier discovers the corpus from `expected_results.json`; no manual path wiring is required.
 
 **Requirements:** A local clone of the [actis-spec/actis](https://github.com/actis-spec/actis) repo (or equivalent layout):
 
@@ -108,8 +109,11 @@ tv-005  ACTIS_NONCOMPLIANT  PASS
 tv-006  ACTIS_NONCOMPLIANT  PASS
 tv-007  ACTIS_COMPATIBLE  PASS
 tv-008  ACTIS_NONCOMPLIANT  PASS
+tv-009  ACTIS_NONCOMPLIANT  PASS
+tv-010  ACTIS_NONCOMPLIANT  PASS
+tv-011  ACTIS_NONCOMPLIANT  PASS
 
-ACTIS corpus result: 8/8 PASS
+ACTIS corpus result: 11/11 PASS
 ```
 
 The corpus runs entirely offline; no internet or Pact repositories are required.
@@ -130,7 +134,7 @@ Place the vectors in `../actis/test-vectors/generated/` relative to this repo, o
 cargo test conformance_runner
 ```
 
-Vectors: `tv-001-compatible-minimal.zip` through `tv-008-partial-zero-signatures.zip`.
+Vectors: `tv-001-compatible-minimal.zip` through `tv-011-noncompliant-path-traversal.zip`.
 
 ## Project layout
 

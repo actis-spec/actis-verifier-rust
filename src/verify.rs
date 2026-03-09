@@ -2,17 +2,33 @@
 
 use crate::bundle::read_bundle;
 use crate::checksums::verify_checksums;
+use crate::errors::VerifierError;
 use crate::hashchain::verify_hash_chain;
 use crate::report::{build_report, VerificationReport};
 use crate::schema::validate_transcript;
 use crate::signatures::verify_signatures;
-use crate::status::{derive_status, StatusInput};
+use crate::status::{derive_status, ActisStatus, IntegrityStatus, StatusInput};
 use anyhow::Context;
 use std::path::Path;
 
 /// Run the full verification pipeline on a bundle ZIP and return the report.
 pub fn verify_bundle(zip_path: &Path) -> anyhow::Result<VerificationReport> {
-    let contents = read_bundle(zip_path).context("Reading bundle")?;
+    let contents = match read_bundle(zip_path) {
+        Ok(c) => c,
+        Err(VerifierError::BundleSecurity(_)) => {
+            return Ok(build_report(
+                ActisStatus::ActisNoncompliant,
+                IntegrityStatus::Tampered,
+                false,
+                false,
+                false,
+                false,
+                false,
+                vec![],
+            ));
+        }
+        Err(e) => return Err(e.into()),
+    };
 
     let transcript: serde_json::Value =
         serde_json::from_str(&contents.transcript_json).context("Parsing transcript JSON")?;
