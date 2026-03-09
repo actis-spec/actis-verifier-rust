@@ -1,0 +1,12 @@
+# Dependencies and build
+node_modules/
+.next/
+# out/ — static export is committed for deployment
+
+# Env
+.env
+.env.local
+.env.*.local
+
+# OS
+.DS_Store
